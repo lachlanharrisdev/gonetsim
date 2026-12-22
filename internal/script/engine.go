@@ -142,6 +142,7 @@ func (h *LuaHandler) newState(env Env) *lua.LState {
 	installHTTP(L)
 	installDNS(L)
 	installRandom(L)
+	installConfig(L, env.Config)
 
 	global := env.Global
 	if global == nil {

@@ -61,6 +61,18 @@ random:uuid()          -- an RFC 4122 version 4 UUID
 All three draw from the host CSPRNG. `random:int` errors when min exceeds
 max.
 
+## Configuration
+
+```lua
+config:get("addr")  -- a value from the listener's own config, or nil
+config:keys()       -- the keys this listener exposes
+```
+
+A listener offers `network`, `addr`, `handler`, `tls` (tcp only) and
+`timeout`. Nothing is exposed unless the operator lists keys in
+`--script-config-allow`, and credential-shaped key names are refused even
+then.
+
 ## Logging and comments
 
 ```lua

@@ -31,6 +31,7 @@ type Env struct {
 	Capture     Commenter
 	IdleTimeout time.Duration // connection idle timeout, used by conn:sleep
 	Global      *store.Store
+	Config      ConfigView // read-only per-listener config view; nil exposes nothing
 }
 
 // Handler serves TCP connections and/or UDP datagrams.

@@ -13,16 +13,17 @@ import (
 const defaultIdleTimeout = 30 * time.Second
 
 type runOptions struct {
-	listen    string
-	timeout   time.Duration
-	tls       bool
-	tlsCert   string
-	tlsKey    string
-	tlsKeylog string
-	pcap      string
-	noPcap    bool
-	logLevel  string
-	logFormat string
+	listen            string
+	timeout           time.Duration
+	tls               bool
+	tlsCert           string
+	tlsKey            string
+	tlsKeylog         string
+	pcap              string
+	noPcap            bool
+	logLevel          string
+	logFormat         string
+	scriptConfigAllow string
 }
 
 var runOpts runOptions
@@ -72,6 +73,7 @@ func init() {
 	flags.StringVar(&runOpts.logFormat, "log-format", "text", "log format (text, json)")
 	flags.StringVar(&runOpts.listen, "listen", "", "override the listen address (requires exactly one listener spec)")
 	flags.Var(newTimeoutValue(&runOpts.timeout), "timeout", "connection idle timeout (default 30s; 0 disables)")
+	flags.StringVar(&runOpts.scriptConfigAllow, "script-config-allow", "", "comma-separated config keys lua scripts may read (default none)")
 	flags.BoolVar(&runOpts.tls, "tls", false, "wrap tcp listeners in TLS (self-signed unless --tls-cert/--tls-key are given)")
 	flags.StringVar(&runOpts.tlsCert, "tls-cert", "", "TLS certificate file, used with --tls")
 	flags.StringVar(&runOpts.tlsKey, "tls-key", "", "TLS key file, used with --tls")

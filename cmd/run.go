@@ -139,20 +139,23 @@ func runTargets(cmd *cobra.Command, args []string) error {
 			idle = runOpts.timeout // 0 disables the idle deadline
 		}
 
+		cfg := script.NewConfigView(listenerConfig(sp, addr, idle),
+			strings.Split(runOpts.scriptConfigAllow, ","))
+
 		log := logging.WithPrefix(logger, sp.name)
 		displays = append(displays, displayName(sp, addr))
 
 		if sp.network == "udp" {
 			runners = append(runners, func(ctx context.Context) error {
 				return network.ServeUDP(ctx, sp.name, addr, run, idle, log, func(ctx context.Context, data []byte, from net.Addr, ses *pcap.Session) ([]byte, error) {
-					return h.ServeUDP(ctx, data, from, script.Env{Logger: log, Capture: ses, Global: global})
+					return h.ServeUDP(ctx, data, from, script.Env{Logger: log, Capture: ses, Global: global, Config: cfg})
 				})
 			})
 			continue
 		}
 		runners = append(runners, func(ctx context.Context) error {
 			return network.ServeTCP(ctx, sp.name, addr, tlsConf, run, idle, log, func(ctx context.Context, conn net.Conn, ses *pcap.Session) error {
-				return h.ServeTCP(ctx, conn, script.Env{Logger: log, Capture: ses, IdleTimeout: idle, Global: global})
+				return h.ServeTCP(ctx, conn, script.Env{Logger: log, Capture: ses, IdleTimeout: idle, Global: global, Config: cfg})
 			})
 		})
 	}
@@ -203,6 +206,22 @@ func runTargets(cmd *cobra.Command, args []string) error {
 		logger.Info(msg)
 	}
 	return err
+}
+
+// listenerConfig is the raw configuration of one listener: what it listens
+// on and how its connections are handled. It is the only input a script's
+// config view can ever be built from.
+func listenerConfig(sp spec, addr string, idle time.Duration) map[string]string {
+	cfg := map[string]string{
+		"network": sp.network,
+		"addr":    addr,
+		"handler": sp.handlerSpec,
+		"timeout": idle.String(),
+	}
+	if sp.network == "tcp" {
+		cfg["tls"] = fmt.Sprintf("%t", runOpts.tls)
+	}
+	return cfg
 }
 
 func displayName(sp spec, addr string) string {
