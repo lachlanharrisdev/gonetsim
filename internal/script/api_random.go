@@ -73,6 +73,18 @@ func installRandom(L *lua.LState) {
 
 // randInt returns a uniform integer in [lo, hi] drawn from crypto/rand.
 func randInt(lo, hi int64) (int64, error) {
+	// lua.LNumber only has the integers in [-2^53, 2^53], while Go's int64
+	// is in [-2^63, 2^63-1].
+	// TODO: cleanly handle this with warnings, for now it remains suppressed edge case
+	const bound = 1 << 53
+
+	if hi > bound {
+		hi = bound
+	}
+	if lo > bound {
+		lo = bound
+	}
+
 	if lo == hi {
 		return lo, nil
 	}
