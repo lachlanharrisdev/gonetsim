@@ -70,7 +70,7 @@ func (c Config) loadOrGenerateCert() (tls.Certificate, error) {
 	if certExists && keyExists {
 		loaded, err := tls.LoadX509KeyPair(c.CertFile, c.KeyFile)
 		if err != nil {
-			return tls.Certificate{}, err
+			return tls.Certificate{}, fmt.Errorf("load cert/key pair %q/%q: %w", c.CertFile, c.KeyFile, err)
 		}
 		if isPersistedAutoPair(c.CertFile, c.KeyFile) {
 			if certExpired(loaded) {
@@ -95,7 +95,7 @@ func (c Config) loadOrGenerateCert() (tls.Certificate, error) {
 	}
 
 	if err := os.MkdirAll(filepath.Dir(c.CertFile), 0o755); err != nil {
-		return tls.Certificate{}, err
+		return tls.Certificate{}, fmt.Errorf("create cert dir %q: %w", filepath.Dir(c.CertFile), err)
 	}
 
 	opts := defaultSelfSignedOptions(c.SelfSigned)
@@ -116,8 +116,8 @@ func (c Config) loadOrGenerateCert() (tls.Certificate, error) {
 	return tls.X509KeyPair(certPEM, keyPEM)
 }
 
-// Regenerate removes a persisted auto-pair so the next TLSConfig() call
-// creates a fresh one.
+// Regenerate removes a persisted certificate pair so the next TLSConfig()
+// call creates a fresh one.
 func (c Config) Regenerate() error {
 	if !isPersistedAutoPair(c.CertFile, c.KeyFile) {
 		return errors.New("regenerate only applies to the gonetsim-cert.pem/key.pem pair")
@@ -152,6 +152,9 @@ func defaultSelfSignedOptions(opts SelfSignedOptions) SelfSignedOptions {
 	return opts
 }
 
+// isPersistedAutoPair reports whether certPath/keyPath name the managed
+// gonetsim-cert.pem/gonetsim-key.pem pair, which this package may create and
+// regenerate on its own.
 func isPersistedAutoPair(certPath, keyPath string) bool {
 	return filepath.Base(certPath) == PersistedCertFileName && filepath.Base(keyPath) == PersistedKeyFileName
 }

@@ -17,7 +17,7 @@ var fsys embed.FS
 
 // docOrder is the reading order for `gonetsim docs`. Topics not listed here are
 // appended in sorted order, so a new markdown file still surfaces on its own.
-var docOrder = []string{"quickstart", "flags", "capture", "lua-api", "handlers", "tls-airgap"}
+var docOrder = []string{"quickstart", "flags", "capture", "lua-api", "handlers", "tls"}
 
 // Names lists the available doc topics in reading order.
 func Names() []string {

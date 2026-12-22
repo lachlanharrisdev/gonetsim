@@ -41,8 +41,7 @@ the per-connection store.
 
 ## State stores
 
-A budgeted key/value store with `get`, `set`, `has` and `delete`, in three
-scopes.
+A key/value store with `get`, `set`, `has` and `delete`, in three scopes.
 
 - `conn` holds values for one connection.
 - `handler` is shared by every connection of one handler.
@@ -67,8 +66,8 @@ any packet exists attaches to the next packet.
 Only the `base` (pruned), `string`, `table` and `math` libraries are available.
 The filesystem (`io`, `os`, `dofile`, `loadfile`, `require`, `load`,
 `loadstring`) and reflection (`debug`, `coroutine`, `rawget`, `getfenv`) are
-removed. A handler cannot read files, run code it did not define, or reach the
-host.
+unavailable. A handler cannot read files, run code it did not define, or reach
+the host.
 
 ## A complete UDP handler
 

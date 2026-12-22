@@ -44,9 +44,8 @@ type Session struct {
 
 // Comment attaches text to the most recent packet this session emitted (the
 // "current" packet, e.g. the line the handler just read). If no packet has
-// been written yet it attaches to the next one. A comment that arrives before
-// any packet, or when a previous comment already claimed the slot, waits for
-// the next packet.
+// been written yet, or the most recent packet already carries a comment, the
+// text attaches to the next packet instead.
 func (s *Session) Comment(text string) {
 	if s == nil || s.run == nil {
 		return
@@ -58,7 +57,7 @@ func (s *Session) Comment(text string) {
 		return
 	}
 	if _, err := s.run.f.WriteAt(commentOption(text), s.lastOptions); err != nil {
-		// can't rewrite; fall back to the next packet
+		// the slot couldn't be rewritten; attach to the next packet instead
 		s.pending = text
 	}
 }

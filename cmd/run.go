@@ -32,10 +32,10 @@ func runTargets(cmd *cobra.Command, args []string) error {
 		return err
 	}
 	if len(specs) == 0 {
-		return errors.New("no targets given\n\nusage: gonetsim [handler@addr ...] [flags]\n\n  gonetsim echo@:7777\n  gonetsim handlers/irc.lua@:6667\n  gonetsim sink@:9999/udp --pcap ./case.pcapng\n\nsee: gonetsim docs quickstart")
+		return errors.New("no listener specs provided")
 	}
 	if runOpts.listen != "" && len(specs) > 1 {
-		return fmt.Errorf("--listen requires exactly one target, got %d", len(specs))
+		return fmt.Errorf("--listen requires exactly one listener spec, got %d", len(specs))
 	}
 	if runOpts.pcap != "" && runOpts.noPcap {
 		return errors.New("--pcap and --no-pcap cannot be used together")
@@ -52,8 +52,8 @@ func runTargets(cmd *cobra.Command, args []string) error {
 		return err
 	}
 
-	// Build TLS before opening the capture file so a bad cert/keystore doesn't
-	// leave an empty .pcapng behind.
+	// Build TLS before opening the capture file so a bad cert/key pair
+	// doesn't leave an empty .pcapng behind.
 	var tlsConf *tls.Config
 	keylogPath := ""
 	if runOpts.tls {
@@ -81,7 +81,7 @@ func runTargets(cmd *cobra.Command, args []string) error {
 			defer func() { _ = klf.Close() }()
 		}
 		if keylogPath == "" && !runOpts.noPcap {
-			logger.Warn("tls listeners are captured as ciphertext on the wire; pass --tls-keylog to save session keys so Wireshark can decrypt the capture")
+			logger.Warn("tls listeners are captured as ciphertext; pass --tls-keylog to save session keys so Wireshark can decrypt the capture")
 		}
 	}
 
@@ -93,7 +93,7 @@ func runTargets(cmd *cobra.Command, args []string) error {
 		}
 		manifest, err := json.Marshal(buildManifest(cmd, specs, keylogPath))
 		if err != nil {
-			// Never let a metadata hiccup block the capture.
+			// If the manifest can't be built, capture anyway without it
 			logger.Warn("skip capture manifest: " + err.Error())
 			manifest = nil
 		}
@@ -162,7 +162,7 @@ func runTargets(cmd *cobra.Command, args []string) error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
-	// Run app.RunAll in a goroutine so a second Ctrl-C during graceful
+	// run app.RunAll in a goroutine so a second Ctrl-C during graceful
 	// shutdown can force-exit even when shutdown is taking a long time.
 	doneCh := make(chan struct{})
 	go func() {
@@ -171,12 +171,12 @@ func runTargets(cmd *cobra.Command, args []string) error {
 	}()
 
 	go func() {
-		// Wait for either a signal or shutdown to complete.
+		// wait for either a signal or shutdown to complete
 		select {
 		case <-ctx.Done():
 			logger.Info("shutting down")
 		case <-doneCh:
-			return // already finished, nothing to force-exit from
+			return
 		}
 		c := make(chan os.Signal, 1)
 		signal.Notify(c, os.Interrupt, syscall.SIGTERM)
@@ -216,8 +216,8 @@ func displayName(sp spec, addr string) string {
 	return display + ")"
 }
 
-// runManifest is embedded in the capture's section header block so the single
-// pcapng file is self-describing: which handlers simulated what, and how.
+// runManifest is embedded in the capture's section header block so the
+// pcapng file is self-descriptive
 type runManifest struct {
 	Version   string             `json:"version"`
 	Revision  string             `json:"revision"`

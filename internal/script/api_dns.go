@@ -2,8 +2,8 @@ package script
 
 import lua "github.com/yuin/gopher-lua"
 
-// installDNS reserves the dns module for the planned high-level DNS sinkhole
-// API. A minimal DNS example handler lives in the repo docs for now.
+// installDNS reserves the dns module for a planned high-level DNS sinkhole
+// API. dns.answer is not implemented yet and always raises an error.
 func installDNS(L *lua.LState) {
 	t := L.NewTable()
 	L.SetField(t, "answer", L.NewFunction(func(L *lua.LState) int {

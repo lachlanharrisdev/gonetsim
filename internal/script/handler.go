@@ -18,7 +18,8 @@ import (
 	"github.com/lachlanharrisdev/gonetsim/internal/store"
 )
 
-// Commenter is the capture annotation seam. pcap.Session implements it.
+// Commenter receives capture:comment annotations from a handler.
+// pcap.Session implements it.
 type Commenter interface {
 	Comment(string)
 }

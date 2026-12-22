@@ -3,6 +3,7 @@ package script
 import (
 	"context"
 	"crypto/tls"
+	"fmt"
 	"net"
 	"time"
 
@@ -20,6 +21,10 @@ func installConn(L *lua.LState, lc *luaConn, ctx context.Context, env Env, connS
 		n := L.CheckInt(2)
 		if n <= 0 {
 			L.ArgError(2, "read size must be > 0")
+			return 0
+		}
+		if n > maxReadLen {
+			L.ArgError(2, fmt.Sprintf("read size exceeds %d bytes", maxReadLen))
 			return 0
 		}
 		v, err := lc.read(n)

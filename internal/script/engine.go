@@ -16,7 +16,7 @@ import (
 )
 
 const (
-	maxReadLen = 1 << 20 // caps read_line/read_until, 1 MiB
+	maxReadLen = 1 << 20 // caps every conn read (read, read_line, read_until), 1 MiB
 	maxSleep   = time.Hour
 
 	tcpEntry = "handle"        // handle(conn)
@@ -25,7 +25,7 @@ const (
 
 // LuaHandler serves a Lua script. The chunk is compiled once and each
 // connection/packet runs in a fresh sandboxed state, so a handler can never
-// carry state from one target to another except through the store it is
+// carry state from one listener to another except through the store it is
 // explicitly given.
 type LuaHandler struct {
 	path         string

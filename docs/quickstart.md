@@ -1,6 +1,6 @@
 # Quick start
 
-GoNetSim runs a simulated network service that malware can phone home to. You
+GoNetSim runs a simulated network service that malware can connect to. You
 point a handler at a TCP or UDP port. Every connection is logged to the terminal
 and written to a pcapng file that opens in Wireshark.
 
@@ -24,7 +24,7 @@ gonetsim handlers/irc.lua@:6667
 
 ## Run several listeners at once
 
-Each positional argument is one listener. All of them share a single capture
+Each positional argument is one listener spec. All of them share a single capture
 file.
 
 ```sh

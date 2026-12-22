@@ -8,7 +8,7 @@ import (
 	"github.com/lachlanharrisdev/gonetsim/internal/network"
 )
 
-// spec is a parsed inline listener target, e.g. "irc.lua@:6667/udp".
+// spec is a parsed listener spec, e.g. "irc.lua@:6667/udp".
 type spec struct {
 	name        string
 	network     string // "tcp" or "udp"
@@ -31,7 +31,7 @@ func parseSpecs(args []string) ([]spec, error) {
 func parseSpec(arg string) (spec, error) {
 	i := strings.LastIndex(arg, "@")
 	if i <= 0 || i == len(arg)-1 {
-		return spec{}, fmt.Errorf("invalid listener %q (expected handler@addr, e.g. echo@:7777)", arg)
+		return spec{}, fmt.Errorf("invalid listener spec %q (expected handler@addr, e.g. echo@:7777)", arg)
 	}
 	specStr, addr := arg[:i], arg[i+1:]
 

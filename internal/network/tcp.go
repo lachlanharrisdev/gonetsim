@@ -84,6 +84,8 @@ func serveConn(ctx context.Context, conn net.Conn, tlsCfg *tls.Config, run *pcap
 	defer func() { _ = final.Close() }()
 
 	err := h(ctx, final, ses)
+	// Log levels: handler failures are Warn; a clean close (handler returned
+	// nil, or the connection was closed, timed out or cancelled) is Debug.
 	switch {
 	case err == nil,
 		errors.Is(err, net.ErrClosed),
@@ -91,7 +93,7 @@ func serveConn(ctx context.Context, conn net.Conn, tlsCfg *tls.Config, run *pcap
 		errors.Is(err, context.Canceled):
 		log.Debug("connection from " + conn.RemoteAddr().String() + " closed")
 	default:
-		log.Info("connection from " + conn.RemoteAddr().String() + " failed: " + err.Error())
+		log.Warn("connection from " + conn.RemoteAddr().String() + " failed: " + err.Error())
 	}
 }
 

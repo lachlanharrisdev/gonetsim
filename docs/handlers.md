@@ -38,7 +38,7 @@ bytes with `conn:write`, or end a connection early with `conn:close`.
 ## Keep state
 
 Handlers remember values through the `conn`, `handler`, and `global` stores. The
-`handler` store is shared by every connection of one listener, so it fits
+`handler` store is shared by every connection of one handler, so it fits
 counters.
 
 ```lua
