@@ -14,7 +14,7 @@ import (
 )
 
 // docsRaw prints the markdown source untouched instead of rendering it to the
-// terminal, for piping into a file or another markdown tool.
+// terminal, for piping into a file or another markdown tool
 var docsRaw bool
 
 var docsCmd = &cobra.Command{
@@ -46,9 +46,6 @@ var docsCmd = &cobra.Command{
 	},
 }
 
-// docsLineWidth picks a rendering width from the terminal. It falls back to 80
-// when stdout is not a terminal and caps at 100 so lines stay comfortable on
-// wide monitors.
 func docsLineWidth() int {
 	w, _, err := term.GetSize(uintptr(os.Stdout.Fd()))
 	if err != nil || w < 40 {

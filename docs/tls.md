@@ -4,9 +4,8 @@ GoNetSim needs no network. The binary embeds its documentation and can generate
 its own certificates, so a static binary plus your handler files is everything an
 isolated lab needs.
 
-Samples will attempt to hamper dynamic analysis by checking how "real" a server
-seems, and a common way to check this through TLS is by validating the 
-server certificate. 
+Malware may verify how "real" a server looks before it connects, and a common
+check is the server's TLS certificate.
 
 A persistent certificate lets you trust the CA on the analyst host once and have
 every later run present an identical server.

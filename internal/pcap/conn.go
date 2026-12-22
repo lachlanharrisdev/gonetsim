@@ -13,6 +13,9 @@ import (
 // conn is placed *under* any TLS layer, so a TLS listener records ciphertext
 // exactly as it appears on the wire while still exposing the Session for
 // capture:comment annotations.
+//
+// Recording is best-effort: capture write errors are deliberately dropped so a
+// capture problem can never disturb the live connection.
 type Conn struct {
 	net.Conn
 	ses *Session
@@ -90,7 +93,7 @@ type udpFlow struct {
 
 // PacketConn wraps a UDP socket, tracking one Session per remote peer. Flows
 // idle for longer than idle are closed so a long-running sim does not leak
-// sessions or memory.
+// sessions or memory. Recording is best-effort as in Conn above.
 type PacketConn struct {
 	net.PacketConn
 	run   *Run

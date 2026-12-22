@@ -39,6 +39,7 @@ bin/
 
 # runtime output
 tls/
+runs/
 *.pcapng
 *.keylog
 *.log

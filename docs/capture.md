@@ -8,9 +8,9 @@ reader.
 ## Capture Storage
 
 Without `--pcap`, the capture is written to `./<id>.pcapng` in the current
-directory, where `<id>` is a timestamp. Pass `--pcap path` to choose the
-location, or `--no-pcap` to write no capture. The terminal prints the path and 
-the packet count when you stop the simulator.
+directory, where `<id>` is a timestamp plus two random bytes. Pass `--pcap path`
+to choose the location, or `--no-pcap` to write no capture. The terminal prints
+the path and the packet count when you stop the simulator.
 
 ## Annotating packets
 

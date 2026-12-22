@@ -14,10 +14,15 @@ import (
 )
 
 // New returns the root logger. level is one of debug, info, warn, error
-// (default info); format is "text" (default) or "json".
+// (default info); format is "text" (default) or "json". Unknown values are
+// rejected so a mistyped flag cannot silently change what gets logged.
 func New(level, format string) (*slog.Logger, error) {
+	lvl, err := parseLevel(level)
+	if err != nil {
+		return nil, err
+	}
 	opts := log.Options{
-		Level:           log.Level(parseLevel(level)),
+		Level:           log.Level(lvl),
 		ReportTimestamp: true,
 		TimeFormat:      "15:04:05",
 	}
@@ -34,16 +39,18 @@ func New(level, format string) (*slog.Logger, error) {
 	}
 }
 
-func parseLevel(s string) slog.Level {
+func parseLevel(s string) (slog.Level, error) {
 	switch strings.ToLower(strings.TrimSpace(s)) {
 	case "debug":
-		return slog.LevelDebug
+		return slog.LevelDebug, nil
+	case "info":
+		return slog.LevelInfo, nil
 	case "warn", "warning":
-		return slog.LevelWarn
+		return slog.LevelWarn, nil
 	case "error":
-		return slog.LevelError
+		return slog.LevelError, nil
 	default:
-		return slog.LevelInfo
+		return slog.LevelInfo, errors.New("log level must be debug, info, warn or error")
 	}
 }
 

@@ -37,7 +37,7 @@ func init() {
 
 func runTLS(cmd *cobra.Command, _ []string) error {
 	if err := os.MkdirAll(tlsDir, 0o755); err != nil {
-		return err
+		return fmt.Errorf("create tls dir %q: %w", tlsDir, err)
 	}
 	certPath := filepath.Join(tlsDir, tlscert.PersistedCertFileName)
 	keyPath := filepath.Join(tlsDir, tlscert.PersistedKeyFileName)

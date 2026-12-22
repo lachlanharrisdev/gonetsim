@@ -1,13 +1,13 @@
 # Flags
 
-GoNetSim has no config file. Every option is a positional target or a flag.
+GoNetSim has no config file. Every option is a positional listener spec or a flag.
 
-## Targets
+## Listener specs
 
 Each positional argument is `handler@addr[/tcp|/udp]`. TCP is the default
 transport. The script path is resolved relative to the current directory.
 
-| Target | Meaning |
+| Listener spec | Meaning |
 |---|---|
 | `echo@:7777` | built-in echo on TCP port 7777 |
 | `sink@:9999/udp` | built-in sink on UDP port 9999 |
@@ -18,7 +18,7 @@ transport. The script path is resolved relative to the current directory.
 
 | Flag | Meaning |
 |---|---|
-| `--listen addr` | override the listen address; requires exactly one target |
+| `--listen addr` | override the listen address; requires exactly one listener spec |
 | `--timeout t` | connection idle timeout, default 30s; 0 disables it. Accepts seconds (`5`) or a duration (`5s`, `1m30s`) |
 | `--tls` | wrap TCP listeners in TLS |
 | `--tls-cert f` | TLS certificate file; used with `--tls` |

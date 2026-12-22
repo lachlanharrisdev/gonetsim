@@ -50,8 +50,8 @@ func RunAll(ctx context.Context, fns ...func(context.Context) error) error {
 				cancel()
 			}
 		case <-done:
-			// All goroutines have finished sending; the channel is full to
-			// capacity. Drain whatever the main loop hasn't consumed yet.
+			// Every goroutine has finished, so every error it sent is buffered
+			// in errc. Collect any that the select above hasn't consumed yet.
 			close(errc)
 			for err := range errc {
 				if err != nil && !errors.Is(err, context.Canceled) && firstErr == nil {

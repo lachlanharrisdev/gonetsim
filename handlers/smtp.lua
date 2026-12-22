@@ -1,11 +1,11 @@
 -- Minimal fake SMTP server
 --
 -- Run:
---   gonetsim handlers/smtp.lua@:25
---   gonetsim handlers/smtp.lua@:465 --tls   # IMPLICIT TLS, there's no STARTTLS
+--   gonetsim handlers/smtp.lua@:2525
+--   gonetsim handlers/smtp.lua@:465 --tls   -- implicit TLS, no STARTTLS
 --
 -- Test:
---   nc -C 127.0.0.1 25
+--   nc -C 127.0.0.1 2525
 --   nc -C 127.0.0.1 465
 
 local DELAY_MS = 0
@@ -52,17 +52,17 @@ end
 --
 ----------------------------------------
 
--- envelopeAddr reports whether arg contains an email address contained in
--- square [] brackets
-local function envelopeAddr(arg)
+-- envelope_addr strips the angle brackets from an SMTP path argument,
+-- e.g. "<user@host>" becomes "user@host"; a bare address is returned unchanged.
+local function envelope_addr(arg)
 	return arg:match("<([^>]*)>") or arg
 end
 
 local NUL = string.char(0)
 
--- splitNul splits "a\0b\0c" into a table of fields and returns the resulting
+-- split_nul splits "a\0b\0c" into a table of fields and returns the resulting
 -- table as an array
-local function splitNul(s)
+local function split_nul(s)
 	local parts, start = {}, 1
 	local i = s:find(NUL, 1, true)
 	while i do
@@ -80,9 +80,9 @@ end
 --
 ----------------------------------------
 
--- doAuth recieves a connection, checks for an auth mechanism and performs
--- auth out of the supported mechanisms (PLAIN, LOGIN)
-local function doAuth(conn, arg)
+-- do_auth receives a connection and the AUTH argument, then performs auth with
+-- one of the supported mechanisms (PLAIN, LOGIN)
+local function do_auth(conn, arg)
 	local mech = arg:match("^(%S+)")
 	local payload
 
@@ -108,7 +108,7 @@ local function doAuth(conn, arg)
 		return
 	end
 
-	local parts = splitNul(payload)
+	local parts = split_nul(payload)
 	local user, pass = parts[1] or "?", parts[2] or "?"
 	if mech == "PLAIN" then
 		-- PLAIN payload is authzid NUL authcid NUL passwd
@@ -146,7 +146,7 @@ function handle(conn)
 		elseif cmd == "HELO" then
 			conn:write("250 " .. DOMAIN .. "\r\n")
 		elseif cmd == "MAIL" then
-			sender = envelopeAddr(arg)
+			sender = envelope_addr(arg)
 			recipients = {}
 			if handler:has("sender:" .. sender) then
 				log:info("repeat sender: " .. sender)
@@ -155,7 +155,7 @@ function handle(conn)
 			conn:sleep(DELAY_MS)
 			conn:write("250 2.1.0 OK\r\n")
 		elseif cmd == "RCPT" then
-			recipients[#recipients + 1] = envelopeAddr(arg)
+			recipients[#recipients + 1] = envelope_addr(arg)
 			conn:write("250 2.1.5 OK\r\n")
 		elseif cmd == "DATA" then
 			if not sender then
@@ -174,7 +174,7 @@ function handle(conn)
 				conn:write("250 2.0.0 OK: queued\r\n")
 			end
 		elseif cmd == "AUTH" then
-			doAuth(conn, arg)
+			do_auth(conn, arg)
 		elseif cmd == "RSET" then
 			sender, recipients = nil, {}
 			conn:write("250 2.0.0 OK\r\n")

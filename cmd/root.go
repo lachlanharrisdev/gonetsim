@@ -53,7 +53,7 @@ func (v *timeoutValue) Type() string { return "duration" }
 var rootCmd = &cobra.Command{
 	Use:           "gonetsim [handler@addr ...]",
 	Short:         "A lightweight, sandboxed Lua network simulator",
-	Long:          "Run sandboxed Lua handlers (or the echo/sink builtins) on\nTCP or UDP listeners, with terminal logs and pcapng capture.\n\n  gonetsim irc.lua@:6667\n  gonetsim echo@:7777 sink@:9999/udp --pcap ./case.pcapng",
+	Long:          "GoNetSim is a lightweight network simulator that runs sandboxed Lua handlers on TCP or UDP listeners, with terminal logs and pcapng capture.",
 	Args:          cobra.ArbitraryArgs,
 	SilenceUsage:  true,
 	SilenceErrors: true,
@@ -70,12 +70,12 @@ func init() {
 	flags := rootCmd.Flags()
 	flags.StringVar(&runOpts.logLevel, "log-level", "info", "log level (debug, info, warn, error)")
 	flags.StringVar(&runOpts.logFormat, "log-format", "text", "log format (text, json)")
-	flags.StringVar(&runOpts.listen, "listen", "", "override the listen address (requires exactly one target)")
+	flags.StringVar(&runOpts.listen, "listen", "", "override the listen address (requires exactly one listener spec)")
 	flags.Var(newTimeoutValue(&runOpts.timeout), "timeout", "connection idle timeout (default 30s; 0 disables)")
 	flags.BoolVar(&runOpts.tls, "tls", false, "wrap tcp listeners in TLS (self-signed unless --tls-cert/--tls-key are given)")
 	flags.StringVar(&runOpts.tlsCert, "tls-cert", "", "TLS certificate file, used with --tls")
 	flags.StringVar(&runOpts.tlsKey, "tls-key", "", "TLS key file, used with --tls")
-	flags.StringVar(&runOpts.tlsKeylog, "tls-keylog", "", "write TLS session keys to f so Wireshark can decrypt the capture (SSLKEYLOGFILE format); requires --tls")
+	flags.StringVar(&runOpts.tlsKeylog, "tls-keylog", "", "write TLS session keys to the given file so Wireshark can decrypt the capture (SSLKEYLOGFILE format); requires --tls")
 	flags.StringVar(&runOpts.pcap, "pcap", "", "write the run capture to this pcapng file (default ./<id>.pcapng)")
 	flags.BoolVar(&runOpts.noPcap, "no-pcap", false, "don't write a capture file")
 }

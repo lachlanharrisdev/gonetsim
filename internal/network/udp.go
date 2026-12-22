@@ -64,8 +64,9 @@ func ServeUDP(ctx context.Context, name, addr string, run *pcap.Run, idle time.D
 		}
 
 		reply, err := h(ctx, data, remote, ses)
+		// Log levels: handler failures are Warn, reply send failures are Debug.
 		if err != nil {
-			log.Info("packet from " + remote.String() + " failed: " + err.Error())
+			log.Warn("packet from " + remote.String() + " failed: " + err.Error())
 			continue
 		}
 		if reply != nil {
