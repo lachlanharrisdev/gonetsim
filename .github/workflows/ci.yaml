@@ -23,10 +23,10 @@ jobs:
         uses: actions/setup-go@v7
         with:
           go-version-file: "go.mod"
-      - name: go vet
-        run: go vet ./...
-      - name: gofmt
-        run: test -z "$(gofmt -l .)"
+      - name: golangci-lint
+        uses: golangci/golangci-lint-action@v8
+        with:
+          version: latest
 
   build:
     strategy:
@@ -42,7 +42,11 @@ jobs:
           go-version-file: "go.mod"
       - name: go build
         run: go build ./...
-      - name: go test (compile)
+      - name: go test
+        if: runner.os == 'Linux'
+        run: go test -race ./...
+      - name: go test
+        if: runner.os != 'Linux'
         run: go test ./...
 
   container:
