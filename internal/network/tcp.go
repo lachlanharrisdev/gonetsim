@@ -41,7 +41,7 @@ func ServeTCP(ctx context.Context, name, addr string, tlsCfg *tls.Config, run *p
 	}
 	log.Info(msg)
 
-	var cs connSet = newConnSet()
+	cs := newConnSet()
 	var wg sync.WaitGroup
 	for {
 		conn, err := ln.Accept()
