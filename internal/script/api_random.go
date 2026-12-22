@@ -14,11 +14,7 @@ import (
 // randomness API.
 const maxRandomBytes = 1 << 20
 
-// installRandom registers the random table (random:int/bytes/uuid). Every
-// draw comes from the host CSPRNG rather than a seeded math/rand source: the
-// sandbox deliberately exposes no other unpredictability, and a PRNG seeded
-// at process start would let one handler predict another's tokens, nonces or
-// salts.
+// installRandom registers the random table (random:int/bytes/uuid).
 func installRandom(L *lua.LState) {
 	t := L.NewTable()
 
@@ -76,9 +72,6 @@ func installRandom(L *lua.LState) {
 }
 
 // randInt returns a uniform integer in [lo, hi] drawn from crypto/rand.
-// Rejection sampling removes the modulo bias a plain %span shortcut would
-// add, and the offset is folded back in uint64 wraparound so the full int64
-// range works.
 func randInt(lo, hi int64) (int64, error) {
 	if lo == hi {
 		return lo, nil

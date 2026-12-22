@@ -58,10 +58,8 @@ random:bytes(n)        -- n random bytes as a binary-safe string, capped at 1 Mi
 random:uuid()          -- an RFC 4122 version 4 UUID
 ```
 
-Every draw comes from the host CSPRNG, not a seeded generator: one handler
-must not be able to predict another's tokens, nonces or salts. `random:int`
-raises an error when min exceeds max; the draw stays unbiased across the
-whole range.
+All three draw from the host CSPRNG. `random:int` errors when min exceeds
+max.
 
 ## Logging and comments
 
