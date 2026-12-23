@@ -37,4 +37,12 @@ var All = []Module{
 	{"dns", installDNS},
 	{"random", installRandom},
 	{"state", installState},
+	{"crypto", installCrypto},
+}
+
+func checkStringArg(L *lua.LState, idx int) string {
+	if L.Get(idx) == lua.LNil {
+		L.ArgError(idx, "string expected, got nil")
+	}
+	return L.CheckString(idx)
 }

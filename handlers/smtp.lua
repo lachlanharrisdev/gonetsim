@@ -16,38 +16,6 @@ local B64_PASSWORD_PROMPT = "UGFzc3dvcmQ6" -- base64("Password:")
 
 ----------------------------------------
 --
--- BASE64 helpers
---
-----------------------------------------
-
-local b64index = {}
-do
-	local chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
-	for i = 1, #chars do
-		b64index[chars:sub(i, i)] = i - 1
-	end
-end
-
-local function base64decode(data)
-	data = data:gsub("%s", "")
-	local out, acc, bits = {}, 0, 0
-	for i = 1, #data do
-		local c = data:sub(i, i)
-		if c ~= "=" then
-			acc = acc * 64 + (b64index[c] or 0)
-			bits = bits + 6
-			if bits >= 8 then
-				bits = bits - 8
-				out[#out + 1] = string.char(math.floor(acc / 2 ^ bits) % 256)
-				acc = acc % 2 ^ bits
-			end
-		end
-	end
-	return table.concat(out)
-end
-
-----------------------------------------
---
 -- Utils
 --
 ----------------------------------------
@@ -94,7 +62,7 @@ local function do_auth(conn, arg)
 			if not b64 then return end
 			b64 = b64:gsub("%s+$", "")
 		end
-		payload = base64decode(b64)
+		payload = crypto.base64:decode(b64)
 	elseif mech == "LOGIN" then
 		conn:write("334 " .. B64_USERNAME_PROMPT .. "\r\n")
 		local user = conn:read_line()
@@ -102,9 +70,21 @@ local function do_auth(conn, arg)
 		conn:write("334 " .. B64_PASSWORD_PROMPT .. "\r\n")
 		local pass = conn:read_line()
 		if not pass then return end
-		payload = base64decode(user) .. NUL .. base64decode(pass)
+		user = crypto.base64:decode(user)
+		pass = crypto.base64:decode(pass)
+		if not user or not pass then
+			conn:write("501 5.5.2 Error: malformed base64 in AUTH\r\n")
+			return
+		end
+		payload = user .. NUL .. pass
 	else
 		conn:write("504 5.5.4 Unsupported authentication mechanism\r\n")
+		return
+	end
+
+	if not payload then
+		log:warn("malformed base64 in AUTH " .. mech)
+		conn:write("501 5.5.2 Error: malformed base64 in AUTH\r\n")
 		return
 	end
 

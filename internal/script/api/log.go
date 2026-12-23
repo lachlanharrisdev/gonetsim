@@ -21,7 +21,7 @@ func installLog(L *lua.LState, env Env) {
 		{"error", slog.LevelError},
 	} {
 		fn := L.NewFunction(func(L *lua.LState) int {
-			logger.Log(context.Background(), e.level, luaStrings(L))
+			logger.Log(context.Background(), e.level, splitLuaArgStrings(L))
 			return 0
 		})
 		L.SetField(log, e.name, fn)
@@ -29,15 +29,19 @@ func installLog(L *lua.LState, env Env) {
 	L.SetGlobal("log", log)
 
 	L.SetGlobal("print", L.NewFunction(func(L *lua.LState) int {
-		logger.Info(luaStrings(L))
+		logger.Info(splitLuaArgStrings(L))
 		return 0
 	}))
 }
 
-func luaStrings(L *lua.LState) string {
-	parts := make([]string, L.GetTop())
-	for i := range parts {
-		parts[i] = L.ToString(i + 1)
+func splitLuaArgStrings(L *lua.LState) string {
+	start := 1
+	if L.Get(1).Type() == lua.LTTable {
+		start = 2
+	}
+	parts := make([]string, 0, L.GetTop()-start+1)
+	for i := start; i <= L.GetTop(); i++ {
+		parts = append(parts, L.ToString(i))
 	}
 	return strings.Join(parts, " ")
 }

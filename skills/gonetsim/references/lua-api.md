@@ -151,6 +151,12 @@ lost when the process exits.
 
 ## Logging
 
+Every Lua API module is called with a colon, including stateless ones — the
+colon passes the receiver, and every API function expects it there. Write
+`random:int(1, 10)`, `crypto.base64:encode(s)`, `log:info(...)`; a period call
+like `random.int(1, 10)` is an error. The lone exception is `print`, a plain
+function called without a receiver.
+
 ```lua
 log:debug(...)   -- visible only with --log-level debug
 log:info(...)
@@ -190,6 +196,49 @@ random:uuid()          -- an RFC 4122 version 4 UUID string
 `random:int` raises an error when min exceeds max. Usable range is plus or minus 
 2^53. `random:bytes` raises an error for negative counts and for counts above 
 1048576.
+
+## Crypto
+
+Encoding helpers for binary-safe data exchange. Functions that transform
+untrusted input return `nil` plus a reason on bad input data instead of
+raising, so handlers can respond in-protocol (see Failures below). Wrong
+argument types still raise.
+
+### crypto.base64
+
+```lua
+crypto.base64:encode(s)   -- standard base64 of the binary string s
+crypto.base64:decode(s)   -- decoded binary string, or nil plus a reason
+```
+
+`encode` accepts any binary string and always emits the standard alphabet.
+`decode` is lenient: it accepts the standard and URL-safe alphabets, with or
+without padding — real-world implementations send all four variants. When
+every attempt fails it returns nil and the reason, e.g.
+`illegal base64 data at input byte 4`.
+
+```lua
+local s, err = crypto.base64:decode(data)
+if not s then
+    log:warn("bad base64:", err)
+    conn:write("501 syntax error\r\n")
+    return
+end
+```
+
+## Failures
+
+API errors come in two kinds, and a handler treats them differently:
+
+- **Script bugs raise a hard error.** Wrong argument types, out-of-range
+  values, oversized requests. A hard error ends the handler and its
+  connection, and GoNetSim logs the failure with a Lua stack trace. Fix the
+  script.
+- **Bad input data is a soft failure: the function returns `nil` plus a
+  reason.** Invalid base64, malformed escapes — anything that depends on what
+  the client sent. The connection stays alive; the handler decides what the
+  protocol does about it: log, annotate the capture, send a protocol error
+  reply, close the connection, or ignore it.
 
 ## Sandbox Availability
 
