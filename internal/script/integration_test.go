@@ -208,3 +208,56 @@ func TestRandomUsableFromHandler(t *testing.T) {
 	require.NoError(t, err)
 	assert.Regexp(t, `^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$`, string(buf))
 }
+
+func TestReadUntilKeepsRemainder(t *testing.T) {
+	h := newLuaHandler(t, `
+function handle(conn)
+    local a = conn:read_until("\n")
+    if not a then return end
+    local b = conn:read_until("\n")
+    conn:write(a .. "|" .. (b or "nil"))
+end
+	`)
+	addr := freePort(t)
+	serveTCP(t, h, addr)
+	roundTrip(t, dialTCP(t, addr), "one\ntwo\n", "one\n|two\n")
+}
+
+func TestReadExact(t *testing.T) {
+	h := newLuaHandler(t, `
+function handle(conn)
+    local n = tonumber(conn:read_line())
+    if not n then return end
+    local data = conn:read_exact(n)
+    if not data then return end
+    conn:write("got:" .. data)
+end
+	`)
+	addr := freePort(t)
+	serveTCP(t, h, addr)
+	roundTrip(t, dialTCP(t, addr), "5\nhello", "got:hello")
+}
+
+func TestReadExactShortRead(t *testing.T) {
+	h := newLuaHandler(t, `
+function handle(conn)
+    local data, err = conn:read_exact(10)
+    if not data then
+        conn:write("short:" .. err)
+    end
+end
+	`)
+	addr := freePort(t)
+	serveTCP(t, h, addr)
+	conn := dialTCP(t, addr)
+
+	_, err := conn.Write([]byte("abc"))
+	require.NoError(t, err)
+	require.NoError(t, conn.(*net.TCPConn).CloseWrite())
+
+	want := "short:connection closed after 3 of 10 bytes"
+	buf := make([]byte, len(want))
+	_, err = io.ReadFull(conn, buf)
+	require.NoError(t, err)
+	assert.Equal(t, want, string(buf))
+}
