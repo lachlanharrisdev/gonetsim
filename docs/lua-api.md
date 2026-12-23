@@ -156,13 +156,7 @@ log:debug(...)   -- visible only with --log-level debug
 log:info(...)
 log:warn(...)
 log:error(...)
-```
-
-All arguments are converted to strings and joined with a single space. Messages
-are prefixed with the listener's name in the terminal and go to stderr.
-
-```lua
-print(...)   -- an alias for log:info(...)
+print(...)       -- an alias for log:info(...)
 ```
 
 ## Capture comments
@@ -190,6 +184,65 @@ random:uuid()          -- an RFC 4122 version 4 UUID string
 `random:int` raises an error when min exceeds max. Usable range is plus or minus 
 2^53. `random:bytes` raises an error for negative counts and for counts above 
 1048576.
+
+## Crypto
+
+Encoding helpers for binary-safe data exchange. Functions that transform
+untrusted input return `nil` plus a reason on bad input data instead of
+raising, so handlers can respond in-protocol (see Failures below). Wrong
+argument types still raise.
+
+### crypto.base64
+
+```lua
+crypto.base64:encode(s)   -- standard base64 of the binary string s
+crypto.base64:decode(s)   -- decoded binary string, or nil plus a reason
+```
+
+`encode` accepts any binary string and always emits the standard alphabet.
+`decode` is lenient: it accepts the standard and URL-safe alphabets, with or
+without padding — real-world implementations send all four variants. When
+every attempt fails it returns nil and the reason, e.g.
+`illegal base64 data at input byte 4`.
+
+```lua
+local s, err = crypto.base64:decode(data)
+if not s then
+    log:warn("bad base64:", err)
+    conn:write("501 syntax error\r\n")
+    return
+end
+```
+
+### crypto.hex
+
+```lua
+crypto.hex:encode(s)   -- lowercase hex of the binary string s
+crypto.hex:decode(s)   -- decoded binary string, or nil plus a reason
+```
+
+`encode` accepts any binary string. `decode` accepts upper, lower and mixed
+case.
+
+### Hashing
+
+```lua
+crypto:md5(s)         crypto:sha1(s)        crypto:sha224(s)
+crypto:sha256(s)      crypto:sha384(s)      crypto:sha512(s)
+crypto:sha512_224(s)  crypto:sha512_256(s)
+```
+
+Every function returns the digest as a lowercase hex string.
+
+```lua
+crypto:hmac(hash, key, message)   -- HMAC digest as lowercase hex
+```
+
+`hash` is one of the algorithms above above.
+
+```lua
+crypto:hmac("sha256", "secret", "message")
+```
 
 ## Sandbox Availability
 
