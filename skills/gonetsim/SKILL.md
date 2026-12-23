@@ -27,13 +27,18 @@ The binary is self-contained.
 
 ## Core workflow
 
-1. Write a Lua handler (see examples in the repository's `handlers/` folder).
+1. Write a Lua handler. A minimal TCP example is in `references/lua-api.md`;
+   realistic examples are in the repository's `handlers/` folder when available.
 2. Validate it with `gonetsim check handler.lua`. Run this after every edit.
+   `check` only compiles; it does not catch references to absent libraries
+   (e.g. `os`), which surface at runtime as a WARN with a stack traceback.
 3. Run it: `gonetsim handler.lua@:6667 --pcap case.pcapng`. Positional
    arguments are listener specs of the form `handler@addr[/tcp|/udp]`. TCP is
    the default.
 4. Exercise it with any TCP/UDP client (e.g. `nc 127.0.0.1 6667`).
 5. Stop with Ctrl-C. The terminal prints the capture path and packet count.
+   For automation, run in the background, stop with `kill -INT <pid>`, then
+   look for the `capture saved:` line in the output.
 
 ## CLI essentials
 
@@ -52,6 +57,9 @@ The binary is self-contained.
 | `--log-format json` | machine-readable logs (`{time, level, msg}` on stderr) |
 | `gonetsim docs [topic]` | embedded documentation; `--raw` prints AI-friendly markdown |
 | `gonetsim version` | version information |
+
+Every invocation prints a `Starting GoNetSim ...` banner line first; ignore it
+when parsing command output.
 
 ## References
 
