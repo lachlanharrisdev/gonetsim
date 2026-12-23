@@ -208,7 +208,7 @@ argument types still raise.
 
 ```lua
 crypto.base64:encode(s)   -- standard base64 of the binary string s
-crypto.base64:decode(s)   -- decoded binary string, or nil plus a reason
+crypto.base64:decode(s)   -- decoded binary string, or nil with a reason
 ```
 
 `encode` accepts any binary string and always emits the standard alphabet.
@@ -222,6 +222,24 @@ local s, err = crypto.base64:decode(data)
 if not s then
     log:warn("bad base64:", err)
     conn:write("501 syntax error\r\n")
+    return
+end
+```
+
+### crypto.hex
+
+```lua
+crypto.hex:encode(s)   -- standard hex of the binary string s
+crypto.hex:decode(s)   -- decoded binary string, or nil with a reason
+```
+
+`encode` accepts any binary string. `decode` accepts case-insensitive hex input
+(0-9, A-F).
+
+```lua
+local s, err = crypto.base64:decode(data)
+if not s then
+    log:warn("bad hex:", err)
     return
 end
 ```
