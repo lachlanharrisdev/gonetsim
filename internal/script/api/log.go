@@ -15,6 +15,7 @@ func installLog(L *lua.LState, env Env) {
 		name  string
 		level slog.Level
 	}{
+		{"debug", slog.LevelDebug},
 		{"info", slog.LevelInfo},
 		{"warn", slog.LevelWarn},
 		{"error", slog.LevelError},
