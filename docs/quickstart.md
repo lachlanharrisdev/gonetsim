@@ -22,6 +22,15 @@ example scripts.
 gonetsim handlers/irc.lua@:6667
 ```
 
+## Validate a handler
+
+`check` compiles a handler and verifies it defines an entry point, without
+running the listener. Use it after every edit:
+
+```sh
+gonetsim check handlers/irc.lua
+```
+
 ## Run several listeners at once
 
 Each positional argument is one listener spec. All of them share a single capture
