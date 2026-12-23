@@ -64,10 +64,32 @@ nothing remains. A line longer than 1048576 bytes raises an error.
 conn:read_until(delim)   -- returns a binary string ending with delim
 ```
 
-Reads until `delim` (a string) appears. The result includes `delim`. At end of
-stream, it returns any final text without `delim`, or nil when nothing remains.
-Raises an error when `delim` is empty or the accumulated read exceeds
-1048576 bytes.
+Reads until `delim` (a string) appears. The result includes `delim`. Bytes
+after the delimiter stay buffered for the next read call, so a client that
+pipelines several messages in one packet is safe. At end of stream, it returns
+any final text without `delim`, or nil when nothing remains. Raises an error
+when `delim` is empty or the accumulated read exceeds 1048576 bytes.
+
+### conn:read_exact(n)
+
+```lua
+conn:read_exact(n)   -- returns exactly n bytes, or nil plus a reason
+```
+
+Waits for exactly `n` bytes; useful for length-prefixed binary protocols. If
+the connection ends before `n` bytes arrive, it returns nil and a reason
+stating how much arrived, e.g. `connection closed after 412 of 1024 bytes` —
+a soft failure, so the handler decides what the protocol does:
+
+```lua
+local data, err = conn:read_exact(1024)
+if not data then
+    log:warn("short read:", err)
+    return
+end
+```
+
+`n` must be a positive integer of at most 1048576.
 
 ### conn:write(s)
 
@@ -286,7 +308,7 @@ end
 
 | What | Limit |
 |---|---|
-| `conn:read`, `conn:read_line`, `conn:read_until` | 1048576 bytes per call (1 MiB) |
+| `conn:read`, `conn:read_line`, `conn:read_until`, `conn:read_exact` | 1048576 bytes per call (1 MiB) |
 | `conn:sleep` | 3600000 ms (1 hour) |
 | Store keys | 4096 bytes |
 | Store values | 1048576 bytes (1 MiB) |

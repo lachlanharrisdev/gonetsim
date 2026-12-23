@@ -3,7 +3,9 @@ package api
 import (
 	"context"
 	"crypto/tls"
+	"errors"
 	"fmt"
+	"io"
 	"net"
 	"time"
 
@@ -28,6 +30,31 @@ func InstallConn(L *lua.LState, ctx context.Context, env Env) *lua.LTable {
 		}
 		v, err := lc.read(n)
 		return pushResult(L, v, err)
+	}))
+
+	L.SetField(conn, "read_exact", L.NewFunction(func(L *lua.LState) int {
+		n := L.CheckInt(2)
+		if n <= 0 {
+			L.ArgError(2, "read size must be > 0")
+			return 0
+		}
+		if n > maxReadLen {
+			L.ArgError(2, fmt.Sprintf("read size exceeds %d bytes", maxReadLen))
+			return 0
+		}
+		buf, err := lc.readExact(n)
+		switch {
+		case err == nil:
+			L.Push(lua.LString(buf))
+			return 1
+		case errors.Is(err, io.EOF):
+			L.Push(lua.LNil)
+			L.Push(lua.LString(err.Error()))
+			return 2
+		default:
+			L.RaiseError("%v", err)
+			return 0
+		}
 	}))
 
 	L.SetField(conn, "read_line", L.NewFunction(func(L *lua.LState) int {

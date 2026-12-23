@@ -90,23 +90,48 @@ func (lc *LuaConn) readLine() (lua.LValue, error) {
 
 func (lc *LuaConn) readUntil(delim []byte) (lua.LValue, error) {
 	var buf []byte
-	tmp := make([]byte, 4096)
 	for {
-		if i := bytes.Index(buf, delim); i >= 0 {
-			return lua.LString(buf[:i+len(delim)]), nil
+		if bytes.HasSuffix(buf, delim) {
+			return lua.LString(buf), nil
 		}
 		if len(buf) > maxReadLen {
 			return nil, fmt.Errorf("read exceeds %d bytes", maxReadLen)
 		}
-		n, err := lc.br.Read(tmp)
-		buf = append(buf, tmp[:n]...)
+		b, err := lc.br.ReadByte()
 		if err != nil {
 			if errors.Is(err, io.EOF) {
 				return eofValue(string(buf)), nil
 			}
 			return nil, err
 		}
+		buf = append(buf, b)
 	}
+}
+
+type shortRead struct {
+	got, want int
+}
+
+func (e *shortRead) Error() string {
+	return fmt.Sprintf("connection closed after %d of %d bytes", e.got, e.want)
+}
+
+func (e *shortRead) Unwrap() error { return io.EOF }
+
+func (lc *LuaConn) readExact(n int) ([]byte, error) {
+	buf := make([]byte, n)
+	got := 0
+	for got < n {
+		m, err := lc.br.Read(buf[got:])
+		got += m
+		if err != nil {
+			if errors.Is(err, io.EOF) {
+				return buf[:got], &shortRead{got: got, want: n}
+			}
+			return nil, err
+		}
+	}
+	return buf, nil
 }
 
 func eofValue(s string) lua.LValue {
