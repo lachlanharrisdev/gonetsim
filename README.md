@@ -13,9 +13,13 @@ for traditional and AI-assisted malware analysis.
 
 ## Install
 
-Download the archive for your platform from [Releases](https://github.com/lachlanharrisdev/gonetsim/releases). Alternatively, a container image is published at
-`ghcr.io/lachlanharrisdev/gonetsim` for linux/amd64 and arm64, and the repository
-includes a `docker-compose.yml`.
+Download the archive for your platform from [Releases](https://github.com/lachlanharrisdev/gonetsim/releases), or build from source:
+
+```sh
+go build ./cmd/gonetsim
+```
+
+A container image can be built locally with `ko` (see `docker-compose.yml`).
 
 ## Usage
 
@@ -39,6 +43,11 @@ The full list of flags can be found with the help command, i.e.:
 gonetsim help
 gonetsim help <command>
 ```
+
+## Agents
+
+GoNetSim ships an [Agent Skill](https://agentskills.io) in `skills/gonetsim/`,
+which includes installation, usage, and a copy of the full documentation.
 
 ## Development
 

@@ -1,8 +1,11 @@
 # Lua handler API
 
-A handler is a plain Lua 5.1 file. The file runs once at load time to define its
-entry points. Each connection or datagram then runs in a fresh sandboxed state,
-so one listener cannot leak state into another except through the stores below.
+A handler is a plain Lua 5.1 file. It defines one or two entry points. GoNetSim
+calls them as connections and datagrams arrive. Every connection and every
+datagram runs in an isolated, sandboxed Lua state.
+
+All sizes in this document are bytes. A binary string means a Lua string that
+may contain any byte value, including NUL.
 
 ## Entry points
 
@@ -10,77 +13,195 @@ Define at least one of these two functions.
 
 ```lua
 function handle(conn)                -- TCP: called once per connection
-function handle_packet(data, peer)   -- UDP: return a reply, or nil for no reply
+function handle_packet(data, peer)   -- UDP: called once per datagram
 ```
 
-`handle` returns when the connection is finished. `handle_packet` returns the
-bytes to send back, or nil to stay silent.
+`handle` returns when the connection is finished. Returning ends it. It is not
+called again for the same connection. `handle_packet` must return the reply as
+a binary string, or nil to stay silent. Returning a non-string, non-nil value
+is an error.
 
-## TCP: the conn object
+### The peer argument (UDP)
 
-| Call | Meaning |
+`peer` is a table describing the sender:
+
+| Field | Meaning |
 |---|---|
-| `conn:read(n)` | read up to n bytes, or nil on a clean end of stream |
-| `conn:read_line()` | read through the next newline |
-| `conn:read_until(delim)` | read until delim |
-| `conn:write(s)` | write bytes |
-| `conn:sleep(ms)` | pause the handler; cancellable and capped at one hour |
-| `conn:close()` | close the connection |
-| `conn:remote()`, `conn:local()` | full address strings |
-| `conn:remote_ip()`, `conn:remote_port()`, `conn:local_port()` | address parts |
-| `conn:sni()` | the TLS Server Name Indication, or nil |
-| `conn:tls()` | a table `{version=, cipher=}`, or nil |
+| `peer.addr` | the full address as a string, e.g. `127.0.0.1:53531` |
+| `peer.ip` | the IP address as a string |
+| `peer.port` | the source port as a number |
 
-Reads are capped at 1 MiB per call. `conn:get`, `set`, `has` and `delete` act on
-the per-connection store.
+`peer.ip` and `peer.port` are nil for non-UDP addresses.
 
-## UDP: the peer argument
+## The conn object (TCP)
 
-`handle_packet` receives `peer`, a table with `peer.addr`, `peer.ip` and
-`peer.port`.
+`conn` wraps one TCP connection, with optional TLS above the capture recorder.
+All reads and writes are binary-safe.
+
+### conn:read(n)
+
+```lua
+conn:read(n)   -- returns a binary string of up to n bytes, or nil at end of stream
+```
+
+Returns whatever is available now, up to `n` bytes. It does not wait for
+exactly `n` bytes. Returns nil on a clean end of stream. Raises an error when
+`n` is not a positive integer, or exceeds 1048576.
+
+### conn:read_line()
+
+```lua
+conn:read_line()   -- returns the line including its "\n", or nil at end of stream
+```
+
+Reads through the next newline (the newline is included in the result). At end
+of stream, it returns any final unterminated text as a partial line, or nil when
+nothing remains. A line longer than 1048576 bytes raises an error.
+
+### conn:read_until(delim)
+
+```lua
+conn:read_until(delim)   -- returns a binary string ending with delim
+```
+
+Reads until `delim` (a string) appears. The result includes `delim`. At end of
+stream, it returns any final text without `delim`, or nil when nothing remains.
+Raises an error when `delim` is empty or the accumulated read exceeds
+1048576 bytes.
+
+### conn:write(s)
+
+```lua
+conn:write(s)   -- writes the binary string s
+```
+
+### conn:sleep(ms)
+
+```lua
+conn:sleep(ms)   -- pauses the handler for ms milliseconds
+```
+
+Capped at one hour. Sleep counts as script activity, so it continues the 
+connection's idle timeout instead of letting the connection idle out.
+
+### conn:close()
+
+```lua
+conn:close()   -- closes the connection
+```
+
+### Addresses
+
+```lua
+conn:remote()      -- "ip:port" string of the peer
+conn:local()       -- "ip:port" string of the listening side
+conn:remote_ip()   -- peer IP as a string, or nil
+conn:remote_port() -- peer port as a number, or nil
+conn:local_port()  -- local port as a number, or nil
+```
+
+The port accessors return nil for non-TCP addresses.
+
+### conn:sni(), conn:tls()
+
+```lua
+conn:sni()   -- the TLS server name the client asked for, or nil
+conn:tls()   -- a table { version = "...", cipher = "..." }, or nil
+```
+
+Both perform the TLS handshake on first use. They return nil on a plain
+(non-TLS) connection or when the handshake fails. Handshake failures are
+logged at info level.
+
+### Per-connection store
+
+The conn object carries the connection-scoped store methods directly:
+
+```lua
+conn:get(key)            -- value string, or nil
+conn:set(key, value)     -- true, or false plus an error message string
+conn:has(key)            -- boolean
+conn:delete(key)         -- removes the key
+```
 
 ## State stores
 
-A key/value store with `get`, `set`, `has` and `delete`, in three scopes.
+| Store | Visible to |
+|---|---|
+| `conn` (methods on the conn object) | one TCP connection |
+| `handler` | every connection of one handler, for the whole run |
+| `global` | every listener in the process |
 
-- `conn` holds values for one connection.
-- `handler` is shared by every connection of one handler.
-- `global` is shared by every listener in the process.
+```lua
+handler:get(key)         -- value string, or nil
+handler:set(key, value)  -- true, or false plus an error message string
+handler:has(key)         -- boolean
+handler:delete(key)      -- removes the key
+```
 
-Keys are limited to 4 KiB and values to 1 MiB, with a 64 MiB total budget. `set`
-returns false and an error message when a limit is reached.
+`set` accepts any string up to the limits above and returns `false, "<reason>"`
+when a limit is reached. The reason is one of "key must not be empty", "key
+exceeds maximum size of 4096 bytes", "value exceeds maximum size of 1048576
+bytes", or "state limit of 68719476736 bytes exceeded". Deleting keys frees
+budget. The budget is shared, such that a handler that fills it can starve other
+listeners.
+
+Values persist for the whole run, but nothing is written to disk, so state is 
+lost when the process exits.
+
+## Logging
+
+```lua
+log:debug(...)   -- visible only with --log-level debug
+log:info(...)
+log:warn(...)
+log:error(...)
+```
+
+All arguments are converted to strings and joined with a single space. Messages
+are prefixed with the listener's name in the terminal and go to stderr.
+
+```lua
+print(...)   -- an alias for log:info(...)
+```
+
+## Capture comments
+
+```lua
+capture:comment("client sent a base64 blob")
+```
+
+Attaches text to the packet most recently read or written by this handler. The
+comment appears on that packet in Wireshark. If no packet has been written yet,
+or the last packet already carries a comment, the text attaches to the next
+packet instead. Text longer than 256 bytes is truncated. With capture disabled
+(`--no-pcap`) the call does nothing.
 
 ## Randomness
 
-```lua
-random:int(min, max)   -- uniform integer, both ends inclusive
-random:bytes(n)        -- n random bytes as a binary-safe string, capped at 1 MiB
-random:uuid()          -- an RFC 4122 version 4 UUID
-```
-
-All three draw from the host CSPRNG. `random:int` errors when min exceeds
-max.
-
-## Logging and comments
+Randomness uses the host's cryptographic random source.
 
 ```lua
-log:info("got a line")         -- log:warn and log:error also exist
-log:info("from", conn:local()) -- several arguments join with a space
-capture:comment("flagged")     -- annotates the packet just read or written
+random:int(min, max)   -- uniform integer in [min, max] inclusive
+random:bytes(n)        -- n random bytes as a binary string
+random:uuid()          -- an RFC 4122 version 4 UUID string
 ```
 
-`print` writes at info level, the same as `log:info`. A comment written before
-any packet exists attaches to the next packet.
+`random:int` raises an error when min exceeds max. Usable range is plus or minus 
+2^53. `random:bytes` raises an error for negative counts and for counts above 
+1048576.
 
-## The sandbox
+## Sandbox Availability
 
-Only the `base` (pruned), `string`, `table` and `math` libraries are available.
-The filesystem (`io`, `os`, `dofile`, `loadfile`, `require`, `load`,
-`loadstring`) and reflection (`debug`, `coroutine`, `rawget`, `getfenv`) are
-unavailable. A handler cannot read files, run code it did not define, or reach
-the host.
+Available libraries: `base` (pruned, see below), `string`, `table`, `math`.
 
-## A complete UDP handler
+Never opened, therefore absent: `io`, `os`, `package`, `coroutine`, `debug`.
+
+Explicitly removed from base: `dofile`, `loadfile`, `load`, `loadstring`,
+`require`, `collectgarbage`, `newproxy`, `rawget`, `rawset`, `rawequal`,
+`rawlen`, `getfenv`, `setfenv`, `module`.
+
+## Example UDP handler
 
 ```lua
 function handle_packet(data, peer)
@@ -92,8 +213,30 @@ function handle_packet(data, peer)
 end
 ```
 
-## Reserved namespaces
+## Example TCP handler
 
-`http.respond` and `dns.answer` are reserved for future high-level HTTP and DNS
-simulation. They currently raise an error. Protocol simulation today is written
-directly against `conn`, as in `handlers/irc.lua`.
+```lua
+function handle(conn)
+    conn:write("220 example ready\r\n")
+    while true do
+        local line = conn:read_line()
+        if not line then
+            break   -- clean end of stream
+        end
+        log:info("client said", line)
+        conn:write("250 ok\r\n")
+    end
+end
+```
+
+## Limits
+
+| What | Limit |
+|---|---|
+| `conn:read`, `conn:read_line`, `conn:read_until` | 1048576 bytes per call (1 MiB) |
+| `conn:sleep` | 3600000 ms (1 hour) |
+| Store keys | 4096 bytes |
+| Store values | 1048576 bytes (1 MiB) |
+| Store budget | 68719476736 bytes (64 MiB), shared by all stores in the process |
+| `capture:comment` | 256 bytes, longer text is truncated |
+| `random:bytes` | 1048576 bytes per call (1 MiB) |

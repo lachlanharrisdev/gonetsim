@@ -1,4 +1,4 @@
-.PHONY: build test lint fmt
+.PHONY: build test lint fmt references validate-skill
 
 build:
 	go build ./...
@@ -11,3 +11,7 @@ lint:
 
 fmt:
 	gofmt -w .
+
+references:
+	mkdir -p skills/gonetsim/references
+	cp docs/*.md skills/gonetsim/references/
