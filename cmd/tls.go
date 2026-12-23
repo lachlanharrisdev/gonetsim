@@ -62,7 +62,7 @@ func runTLS(cmd *cobra.Command, _ []string) error {
 		return err
 	}
 
-	_, err = fmt.Fprintf(cmd.OutOrStdout(), "TLS OK\ncert:   %s\nkey:    %s\nca:     %s\nexpiry: %s\n",
+	_, err = fmt.Fprintf(cmd.OutOrStdout(), "OK\ncert:   %s\nkey:    %s\nca:     %s\nexpiry: %s\n",
 		certPath, keyPath, caPath, expiry.Format(time.RFC3339))
 	return err
 }

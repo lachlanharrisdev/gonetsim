@@ -1,17 +1,29 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"os"
 
 	"github.com/lachlanharrisdev/gonetsim/cmd"
+	"github.com/lachlanharrisdev/gonetsim/internal/ui"
 )
 
 func main() {
-	_, _ = fmt.Fprintln(os.Stdout, "Copyright (c) 2026 Lachlan Harris. GoNetSim", cmd.Version)
+	fmt.Println(ui.Intro(cmd.Version))
+	fmt.Println()
 	if err := cmd.Execute(); err != nil {
-		fmt.Fprintln(os.Stderr, "gonetsim:", err)
-		fmt.Fprintln(os.Stderr, "run 'gonetsim --help' for usage")
+		var usage *cmd.UsageError
+		var result *cmd.ResultError
+		switch {
+		case errors.As(err, &usage):
+			fmt.Fprint(os.Stderr, ui.RenderError(err))
+			fmt.Fprintln(os.Stderr, "run 'gonetsim --help' for usage")
+		case errors.As(err, &result):
+			// the command already reported its results; the exit code is the message
+		default:
+			fmt.Fprint(os.Stderr, ui.RenderError(err))
+		}
 		os.Exit(1)
 	}
 }

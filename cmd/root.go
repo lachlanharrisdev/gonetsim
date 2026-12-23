@@ -61,12 +61,15 @@ var rootCmd = &cobra.Command{
 	RunE:          runTargets,
 }
 
-// Execute runs the root command, returning any error instead of exiting.
 func Execute() error {
 	return rootCmd.Execute()
 }
 
 func init() {
+	rootCmd.SetFlagErrorFunc(func(_ *cobra.Command, err error) error {
+		return &UsageError{Err: err}
+	})
+
 	flags := rootCmd.Flags()
 	flags.StringVar(&runOpts.logLevel, "log-level", "info", "log level (debug, info, warn, error)")
 	flags.StringVar(&runOpts.logFormat, "log-format", "text", "log format (text, json)")

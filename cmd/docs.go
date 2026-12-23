@@ -1,6 +1,7 @@
 package cmd
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"strings"
@@ -20,7 +21,12 @@ var docsRaw bool
 var docsCmd = &cobra.Command{
 	Use:   "docs [topic]",
 	Short: "Show built-in documentation (works offline)",
-	Args:  cobra.MaximumNArgs(1),
+	Args: func(_ *cobra.Command, args []string) error {
+		if len(args) > 1 {
+			return &UsageError{Err: errors.New("docs accepts at most one topic")}
+		}
+		return nil
+	},
 	RunE: func(cmd *cobra.Command, args []string) error {
 		names := docs.Names()
 		if len(args) == 0 {
@@ -58,6 +64,6 @@ func docsLineWidth() int {
 }
 
 func init() {
-	docsCmd.Flags().BoolVar(&docsRaw, "raw", false, "print the raw markdown source instead of rendering it")
+	docsCmd.Flags().BoolVar(&docsRaw, "raw", false, "print the raw markdown source instead of rendering it (AI-friendly)")
 	rootCmd.AddCommand(docsCmd)
 }
