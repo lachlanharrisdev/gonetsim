@@ -3,6 +3,7 @@ package script
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"net"
 	"os"
@@ -91,22 +92,54 @@ func definedEntrypoints(L *lua.LState) []string {
 	return out
 }
 
+func handlerCtx(ctx context.Context, env Env) (context.Context, context.CancelFunc, bool) {
+	if env.HandlerTimeout <= 0 {
+		return ctx, nil, false
+	}
+	runCtx, cancel := context.WithTimeout(ctx, env.HandlerTimeout)
+	return runCtx, cancel, true
+}
+
+func handlerCancelled(err error, runCtx context.Context) bool {
+	if runCtx.Err() != nil {
+		return true
+	}
+	return errors.Is(err, context.Canceled)
+}
+
 func (h *LuaHandler) ServeTCP(ctx context.Context, conn net.Conn, env Env) error {
+	runCtx, cancel, capped := handlerCtx(ctx, env)
+	if cancel != nil {
+		defer cancel()
+	}
 	lc := api.NewLuaConn(conn, env.Logger)
 	env.Conn, env.ConnStore = lc, store.NewStore(h.budget)
 
 	L := h.newState(env)
 	defer L.Close()
+	L.SetContext(runCtx) // the VM aborts a runaway script when runCtx ends
 
-	if _, err := h.run(L, tcpEntry, 0, api.InstallConn(L, ctx, env)); err != nil {
+	if _, err := h.run(L, tcpEntry, 0, api.InstallConn(L, runCtx, env)); err != nil {
+		if handlerCancelled(err, runCtx) {
+			if capped && ctx.Err() == nil && env.Logger != nil {
+				env.Logger.Warn("handler exceeded the --handler-timeout cap: " + h.path)
+			}
+			return context.Canceled // a clean close, tcp.go logs it at debug
+		}
 		return fmt.Errorf("lua %s: %w", h.path, err)
 	}
 	return nil
 }
 
-func (h *LuaHandler) ServeUDP(_ context.Context, data []byte, remote net.Addr, env Env) ([]byte, error) {
+func (h *LuaHandler) ServeUDP(ctx context.Context, data []byte, remote net.Addr, env Env) ([]byte, error) {
+	runCtx, cancel, capped := handlerCtx(ctx, env)
+	if cancel != nil {
+		defer cancel()
+	}
+
 	L := h.newState(env)
 	defer L.Close()
+	L.SetContext(runCtx)
 
 	peer := L.NewTable()
 	L.SetField(peer, "addr", lua.LString(remote.String()))
@@ -117,6 +150,12 @@ func (h *LuaHandler) ServeUDP(_ context.Context, data []byte, remote net.Addr, e
 
 	ret, err := h.run(L, udpEntry, 1, lua.LString(data), peer)
 	if err != nil {
+		if handlerCancelled(err, runCtx) {
+			if capped && ctx.Err() == nil && env.Logger != nil {
+				env.Logger.Warn("handler exceeded the --handler-timeout cap: " + h.path)
+			}
+			return nil, context.Canceled
+		}
 		return nil, fmt.Errorf("lua %s: %w", h.path, err)
 	}
 	if ret[0] == lua.LNil {

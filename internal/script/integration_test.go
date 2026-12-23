@@ -261,3 +261,89 @@ end
 	require.NoError(t, err)
 	assert.Equal(t, want, string(buf))
 }
+
+func TestRunawayHandlerCancelled(t *testing.T) {
+	h := newLuaHandler(t, `function handle(conn) while true do end end`)
+	addr := freePort(t)
+	env := testEnv()
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	done := make(chan error, 1)
+	go func() {
+		done <- network.ServeTCP(ctx, "test", addr, nil, nil, 0, env.Logger,
+			func(_ context.Context, conn net.Conn, _ *pcap.Session) error {
+				return h.ServeTCP(ctx, conn, env)
+			})
+	}()
+	dialTCP(t, addr)
+	time.Sleep(100 * time.Millisecond) // let the handler enter its loop
+
+	start := time.Now()
+	cancel()
+	select {
+	case err := <-done:
+		require.NoError(t, err)
+		assert.Less(t, time.Since(start), 5*time.Second, "shutdown must be prompt")
+	case <-time.After(10 * time.Second):
+		t.Fatal("shutdown did not stop the runaway handler")
+	}
+}
+
+func TestRunawayUDPHandlerCancelled(t *testing.T) {
+	h := newLuaHandler(t, `function handle_packet(data, peer) while true do end end`)
+	addr := freePort(t)
+	env := testEnv()
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	done := make(chan error, 1)
+	go func() {
+		done <- network.ServeUDP(ctx, "test", addr, nil, 0, env.Logger,
+			func(_ context.Context, data []byte, from net.Addr, _ *pcap.Session) ([]byte, error) {
+				return h.ServeUDP(ctx, data, from, env)
+			})
+	}()
+
+	// kick off one datagram so the handler is looping
+	conn, err := net.Dial("udp", addr)
+	require.NoError(t, err)
+	_, _ = conn.Write([]byte("x"))
+	_ = conn.Close()
+	time.Sleep(100 * time.Millisecond)
+
+	start := time.Now()
+	cancel()
+	select {
+	case err := <-done:
+		require.NoError(t, err)
+		assert.Less(t, time.Since(start), 5*time.Second, "shutdown must be prompt")
+	case <-time.After(10 * time.Second):
+		t.Fatal("shutdown did not stop the runaway UDP handler")
+	}
+}
+
+func TestHandlerTimeoutCap(t *testing.T) {
+	h := newLuaHandler(t, `function handle(conn) while true do end end`)
+	addr := freePort(t)
+	env := testEnv()
+	env.HandlerTimeout = 50 * time.Millisecond
+	handlerErr := make(chan error, 1)
+	go func() {
+		err := network.ServeTCP(context.Background(), "test", addr, nil, nil, 0, env.Logger,
+			func(_ context.Context, conn net.Conn, _ *pcap.Session) error {
+				err := h.ServeTCP(context.Background(), conn, env)
+				handlerErr <- err
+				return err
+			})
+		if err != nil {
+			t.Logf("network.ServeTCP: %v", err)
+		}
+	}()
+	dialTCP(t, addr)
+
+	select {
+	case err := <-handlerErr:
+		assert.ErrorIs(t, err, context.Canceled, "the cap ends the handler as a cancellation")
+	case <-time.After(5 * time.Second):
+		t.Fatal("handler cap did not stop the runaway handler")
+	}
+}

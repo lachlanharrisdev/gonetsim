@@ -14,10 +14,11 @@ type Commenter interface {
 }
 
 type Env struct {
-	Logger      *slog.Logger
-	Capture     Commenter
-	IdleTimeout time.Duration
-	Global      *store.Store
+	Logger         *slog.Logger
+	Capture        Commenter
+	IdleTimeout    time.Duration
+	HandlerTimeout time.Duration
+	Global         *store.Store
 
 	HandlerState *store.Store
 	Conn         *LuaConn

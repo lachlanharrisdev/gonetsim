@@ -312,3 +312,4 @@ end
 | Store budget | 68719476736 bytes (64 MiB), shared by all stores in the process |
 | `capture:comment` | 256 bytes, longer text is truncated |
 | `random:bytes` | 1048576 bytes per call (1 MiB) |
+| one handler invocation | wall-clock cap via `--handler-timeout`, off by default |
