@@ -151,24 +151,12 @@ lost when the process exits.
 
 ## Logging
 
-Every Lua API module is called with a colon, including stateless ones — the
-colon passes the receiver, and every API function expects it there. Write
-`random:int(1, 10)`, `crypto.base64:encode(s)`, `log:info(...)`; a period call
-like `random.int(1, 10)` is an error. The lone exception is `print`, a plain
-function called without a receiver.
-
 ```lua
 log:debug(...)   -- visible only with --log-level debug
 log:info(...)
 log:warn(...)
 log:error(...)
-```
-
-All arguments are converted to strings and joined with a single space. Messages
-are prefixed with the listener's name in the terminal and go to stderr.
-
-```lua
-print(...)   -- an alias for log:info(...)
+print(...)       -- an alias for log:info(...)
 ```
 
 ## Capture comments
@@ -208,7 +196,7 @@ argument types still raise.
 
 ```lua
 crypto.base64:encode(s)   -- standard base64 of the binary string s
-crypto.base64:decode(s)   -- decoded binary string, or nil with a reason
+crypto.base64:decode(s)   -- decoded binary string, or nil plus a reason
 ```
 
 `encode` accepts any binary string and always emits the standard alphabet.
@@ -229,34 +217,32 @@ end
 ### crypto.hex
 
 ```lua
-crypto.hex:encode(s)   -- standard hex of the binary string s
-crypto.hex:decode(s)   -- decoded binary string, or nil with a reason
+crypto.hex:encode(s)   -- lowercase hex of the binary string s
+crypto.hex:decode(s)   -- decoded binary string, or nil plus a reason
 ```
 
-`encode` accepts any binary string. `decode` accepts case-insensitive hex input
-(0-9, A-F).
+`encode` accepts any binary string. `decode` accepts upper, lower and mixed
+case.
+
+### Hashing
 
 ```lua
-local s, err = crypto.base64:decode(data)
-if not s then
-    log:warn("bad hex:", err)
-    return
-end
+crypto:md5(s)         crypto:sha1(s)        crypto:sha224(s)
+crypto:sha256(s)      crypto:sha384(s)      crypto:sha512(s)
+crypto:sha512_224(s)  crypto:sha512_256(s)
 ```
 
-## Failures
+Every function returns the digest as a lowercase hex string.
 
-API errors come in two kinds, and a handler treats them differently:
+```lua
+crypto:hmac(hash, key, message)   -- HMAC digest as lowercase hex
+```
 
-- **Script bugs raise a hard error.** Wrong argument types, out-of-range
-  values, oversized requests. A hard error ends the handler and its
-  connection, and GoNetSim logs the failure with a Lua stack trace. Fix the
-  script.
-- **Bad input data is a soft failure: the function returns `nil` plus a
-  reason.** Invalid base64, malformed escapes — anything that depends on what
-  the client sent. The connection stays alive; the handler decides what the
-  protocol does about it: log, annotate the capture, send a protocol error
-  reply, close the connection, or ignore it.
+`hash` is one of the algorithms above above.
+
+```lua
+crypto:hmac("sha256", "secret", "message")
+```
 
 ## Sandbox Availability
 
