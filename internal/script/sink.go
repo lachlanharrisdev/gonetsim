@@ -5,8 +5,6 @@ import (
 	"net"
 )
 
-// SinkHandler consumes and discards all received data. Useful for draining a
-// socket without generating noise.
 type SinkHandler struct{}
 
 func (SinkHandler) ServeTCP(_ context.Context, conn net.Conn, _ Env) error {

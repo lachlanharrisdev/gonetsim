@@ -1,10 +1,9 @@
-package script
+package api
 
 import lua "github.com/yuin/gopher-lua"
 
-// installDNS reserves the dns module for a planned high-level DNS sinkhole
-// API. dns.answer is not implemented yet and always raises an error.
-func installDNS(L *lua.LState) {
+// TODO: not implemented
+func installDNS(L *lua.LState, _ Env) {
 	t := L.NewTable()
 	L.SetField(t, "answer", L.NewFunction(func(L *lua.LState) int {
 		L.RaiseError("dns.answer: not implemented yet")

@@ -7,26 +7,19 @@ import (
 	"net"
 	"os"
 	"path/filepath"
-	"time"
 
 	lua "github.com/yuin/gopher-lua"
 	"github.com/yuin/gopher-lua/parse"
 
+	"github.com/lachlanharrisdev/gonetsim/internal/script/api"
 	"github.com/lachlanharrisdev/gonetsim/internal/store"
 )
 
 const (
-	maxReadLen = 1 << 20 // caps every conn read (read, read_line, read_until), 1 MiB
-	maxSleep   = time.Hour
-
 	tcpEntry = "handle"        // handle(conn)
 	udpEntry = "handle_packet" // handle_packet(data, peer) -> string | nil
 )
 
-// LuaHandler serves a Lua script. The chunk is compiled once and each
-// connection/packet runs in a fresh sandboxed state, so a handler can never
-// carry state from one listener to another except through the store it is
-// explicitly given.
 type LuaHandler struct {
 	path         string
 	proto        *lua.FunctionProto
@@ -63,12 +56,13 @@ func NewLua(path string, budget *store.Budget) (*LuaHandler, error) {
 }
 
 func (h *LuaHandler) ServeTCP(ctx context.Context, conn net.Conn, env Env) error {
+	lc := api.NewLuaConn(conn, env.Logger)
+	env.Conn, env.ConnStore = lc, store.NewStore(h.budget)
+
 	L := h.newState(env)
 	defer L.Close()
 
-	lc := newLuaConn(conn, env.Logger)
-	connState := store.NewStore(h.budget)
-	if _, err := h.run(L, tcpEntry, 0, installConn(L, lc, ctx, env, connState)); err != nil {
+	if _, err := h.run(L, tcpEntry, 0, api.InstallConn(L, ctx, env)); err != nil {
 		return fmt.Errorf("lua %s: %w", h.path, err)
 	}
 	return nil
@@ -99,7 +93,6 @@ func (h *LuaHandler) ServeUDP(_ context.Context, data []byte, remote net.Addr, e
 	return []byte(s), nil
 }
 
-// run executes the script chunk, then calls the entrypoint with args.
 func (h *LuaHandler) run(L *lua.LState, entry string, nret int, args ...lua.LValue) ([]lua.LValue, error) {
 	if err := runChunk(L, h.proto); err != nil {
 		return nil, err
@@ -137,17 +130,12 @@ func compile(src []byte, name string) (*lua.FunctionProto, error) {
 func (h *LuaHandler) newState(env Env) *lua.LState {
 	L := lua.NewState(lua.Options{SkipOpenLibs: true})
 	openLibs(L)
-	installLog(L, env.Logger)
-	installCapture(L, env.Capture)
-	installHTTP(L)
-	installDNS(L)
-	installRandom(L)
-
-	global := env.Global
-	if global == nil {
-		global = store.NewStore(h.budget)
+	if env.Global == nil {
+		env.Global = store.NewStore(h.budget)
 	}
-	installState(L, "global", global)
-	installState(L, "handler", h.handlerState)
+	env.HandlerState = h.handlerState
+	for _, m := range api.All {
+		m.Install(L, env)
+	}
 	return L
 }
