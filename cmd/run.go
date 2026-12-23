@@ -4,7 +4,6 @@ import (
 	"context"
 	"crypto/tls"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"net"
 	"os"
@@ -29,27 +28,27 @@ import (
 func runTargets(cmd *cobra.Command, args []string) error {
 	specs, err := parseSpecs(args)
 	if err != nil {
-		return err
+		return &UsageError{Err: err} // malformed handler@addr is a usage problem
 	}
 	if len(specs) == 0 {
-		return errors.New("no listener specs provided")
+		return usageErrorf("no listener specs provided")
 	}
 	if runOpts.listen != "" && len(specs) > 1 {
-		return fmt.Errorf("--listen requires exactly one listener spec, got %d", len(specs))
+		return usageErrorf("--listen requires exactly one listener spec, got %d", len(specs))
 	}
 	if runOpts.pcap != "" && runOpts.noPcap {
-		return errors.New("--pcap and --no-pcap cannot be used together")
+		return usageErrorf("--pcap and --no-pcap cannot be used together")
 	}
 	if !runOpts.tls && (runOpts.tlsCert != "" || runOpts.tlsKey != "") {
-		return errors.New("--tls-cert/--tls-key require --tls")
+		return usageErrorf("--tls-cert/--tls-key require --tls")
 	}
 	if !runOpts.tls && cmd.Flags().Changed("tls-keylog") {
-		return errors.New("--tls-keylog requires --tls")
+		return usageErrorf("--tls-keylog requires --tls")
 	}
 
 	logger, err := logging.New(runOpts.logLevel, runOpts.logFormat)
 	if err != nil {
-		return err
+		return &UsageError{Err: err} // invalid --log-level/--log-format values
 	}
 
 	// Build TLS before opening the capture file so a bad cert/key pair
@@ -64,7 +63,7 @@ func runTargets(cmd *cobra.Command, args []string) error {
 		}
 		if cmd.Flags().Changed("tls-keylog") {
 			if runOpts.tlsKeylog == "" {
-				return errors.New("--tls-keylog requires a file path")
+				return usageErrorf("--tls-keylog requires a file path")
 			}
 			if dir := filepath.Dir(runOpts.tlsKeylog); dir != "." && dir != "" {
 				if err := os.MkdirAll(dir, 0o755); err != nil {
@@ -206,14 +205,14 @@ func runTargets(cmd *cobra.Command, args []string) error {
 }
 
 func displayName(sp spec, addr string) string {
-	display := sp.name + "(" + addr
+	display := sp.name + "@" + addr
 	if sp.network == "udp" {
 		display += "/udp"
 	}
 	if runOpts.tls {
 		display += "+tls"
 	}
-	return display + ")"
+	return display
 }
 
 // runManifest is embedded in the capture's section header block so the

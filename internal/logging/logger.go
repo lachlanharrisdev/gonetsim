@@ -1,6 +1,6 @@
 // Package logging builds the process-wide slog logger. Human output is
-// message-only - no key=value fields, ever - and colourised on a TTY by charm;
-// the same events are emitted machine-readable with --log-format json.
+// message-only - no key=value fields, ever - and plain text with no colour or
+// styling; the same events are emitted machine-readable with --log-format json.
 package logging
 
 import (
@@ -54,20 +54,22 @@ func parseLevel(s string) (slog.Level, error) {
 	}
 }
 
-// textStyles uses three-letter level tags instead of the default full names so
-// lines stay compact. Colours only ever render on a real terminal; charm
-// strips ANSI when the output is piped or on a bare Windows console.
+// textStyles uses full uppercase level labels padded to a fixed five-character
+// column so messages align. No colour, bold or faint: output is plain text
+// everywhere, on a terminal or not.
 func textStyles() *log.Styles {
 	s := log.DefaultStyles()
+	s.Timestamp = lipgloss.NewStyle()
+	s.Caller = lipgloss.NewStyle()
+	s.Prefix = lipgloss.NewStyle()
+	s.Message = lipgloss.NewStyle()
+	s.Key = lipgloss.NewStyle()
+	s.Separator = lipgloss.NewStyle()
 	s.Levels = map[log.Level]lipgloss.Style{
-		log.DebugLevel: tagStyle("DBG", "63"),
-		log.InfoLevel:  tagStyle("INF", "86"),
-		log.WarnLevel:  tagStyle("WRN", "192"),
-		log.ErrorLevel: tagStyle("ERR", "204"),
+		log.DebugLevel: lipgloss.NewStyle().SetString("DEBUG").Width(5),
+		log.InfoLevel:  lipgloss.NewStyle().SetString("INFO").Width(5),
+		log.WarnLevel:  lipgloss.NewStyle().SetString("WARN").Width(5),
+		log.ErrorLevel: lipgloss.NewStyle().SetString("ERROR").Width(5),
 	}
 	return s
-}
-
-func tagStyle(tag, color string) lipgloss.Style {
-	return lipgloss.NewStyle().SetString(tag).Bold(true).Width(3).Foreground(lipgloss.Color(color))
 }

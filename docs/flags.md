@@ -43,6 +43,7 @@ transport. The script path is resolved relative to the current directory.
 
 | Command | Meaning |
 |---|---|
+| `gonetsim check <script>` | compile and validate Lua handler scripts without running them |
 | `gonetsim tls` | generate or verify a persisted certificate pair and CA |
 | `gonetsim docs [topic]` | print built-in documentation; works offline |
 | `gonetsim version` | print version information |

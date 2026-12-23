@@ -37,13 +37,12 @@ func NewLua(path string, budget *store.Budget) (*LuaHandler, error) {
 		return nil, fmt.Errorf("compile lua script %q: %w", path, err)
 	}
 
-	L := lua.NewState(lua.Options{SkipOpenLibs: true})
+	L := sandboxState()
 	defer L.Close()
-	openLibs(L)
 	if err := runChunk(L, proto); err != nil {
 		return nil, fmt.Errorf("load lua script %q: %w", path, err)
 	}
-	if L.GetGlobal(tcpEntry) == lua.LNil && L.GetGlobal(udpEntry) == lua.LNil {
+	if len(definedEntrypoints(L)) == 0 {
 		return nil, fmt.Errorf("lua script %q defines neither %s(conn) nor %s(data)", path, tcpEntry, udpEntry)
 	}
 
@@ -53,6 +52,43 @@ func NewLua(path string, budget *store.Budget) (*LuaHandler, error) {
 		budget:       budget,
 		handlerState: store.NewStore(budget),
 	}, nil
+}
+
+func CheckFile(path string) ([]string, error) {
+	src, err := os.ReadFile(path)
+	if err != nil {
+		return nil, err
+	}
+	proto, err := compile(src, path)
+	if err != nil {
+		return nil, err
+	}
+	L := sandboxState()
+	defer L.Close()
+	if err := runChunk(L, proto); err != nil {
+		return nil, err
+	}
+	entrypoints := definedEntrypoints(L)
+	if len(entrypoints) == 0 {
+		return nil, fmt.Errorf("%s defines neither %s(conn) nor %s(data)", path, tcpEntry, udpEntry)
+	}
+	return entrypoints, nil
+}
+
+func sandboxState() *lua.LState {
+	L := lua.NewState(lua.Options{SkipOpenLibs: true})
+	openLibs(L)
+	return L
+}
+
+func definedEntrypoints(L *lua.LState) []string {
+	var out []string
+	for _, name := range []string{tcpEntry, udpEntry} {
+		if L.GetGlobal(name) != lua.LNil {
+			out = append(out, name)
+		}
+	}
+	return out
 }
 
 func (h *LuaHandler) ServeTCP(ctx context.Context, conn net.Conn, env Env) error {
