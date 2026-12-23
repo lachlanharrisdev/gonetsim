@@ -20,6 +20,7 @@ transport. The script path is resolved relative to the current directory.
 |---|---|
 | `--listen addr` | override the listen address; requires exactly one listener spec |
 | `--timeout t` | connection idle timeout, default 30s; 0 disables it. Accepts seconds (`5`) or a duration (`5s`, `1m30s`) |
+| `--handler-timeout t` | stop a handler that runs longer than this; 0 disables it. Same duration syntax |
 | `--tls` | wrap TCP listeners in TLS |
 | `--tls-cert f` | TLS certificate file; used with `--tls` |
 | `--tls-key f` | TLS key file; used with `--tls` |

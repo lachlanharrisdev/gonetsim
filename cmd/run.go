@@ -144,14 +144,14 @@ func runTargets(cmd *cobra.Command, args []string) error {
 		if sp.network == "udp" {
 			runners = append(runners, func(ctx context.Context) error {
 				return network.ServeUDP(ctx, sp.name, addr, run, idle, log, func(ctx context.Context, data []byte, from net.Addr, ses *pcap.Session) ([]byte, error) {
-					return h.ServeUDP(ctx, data, from, script.Env{Logger: log, Capture: ses, Global: global})
+					return h.ServeUDP(ctx, data, from, script.Env{Logger: log, Capture: ses, HandlerTimeout: runOpts.handlerTimeout, Global: global})
 				})
 			})
 			continue
 		}
 		runners = append(runners, func(ctx context.Context) error {
 			return network.ServeTCP(ctx, sp.name, addr, tlsConf, run, idle, log, func(ctx context.Context, conn net.Conn, ses *pcap.Session) error {
-				return h.ServeTCP(ctx, conn, script.Env{Logger: log, Capture: ses, IdleTimeout: idle, Global: global})
+				return h.ServeTCP(ctx, conn, script.Env{Logger: log, Capture: ses, IdleTimeout: idle, HandlerTimeout: runOpts.handlerTimeout, Global: global})
 			})
 		})
 	}
@@ -218,17 +218,18 @@ func displayName(sp spec, addr string) string {
 // runManifest is embedded in the capture's section header block so the
 // pcapng file is self-descriptive
 type runManifest struct {
-	Version   string             `json:"version"`
-	Revision  string             `json:"revision"`
-	Date      string             `json:"date"`
-	Listen    string             `json:"listen,omitempty"`
-	Timeout   string             `json:"timeout"`
-	TLS       bool               `json:"tls"`
-	TLSCert   string             `json:"tlsCert,omitempty"`
-	TLSKey    string             `json:"tlsKey,omitempty"`
-	TLSKeylog string             `json:"tlsKeylog,omitempty"`
-	LogLevel  string             `json:"logLevel"`
-	Listeners []manifestListener `json:"listeners"`
+	Version        string             `json:"version"`
+	Revision       string             `json:"revision"`
+	Date           string             `json:"date"`
+	Listen         string             `json:"listen,omitempty"`
+	Timeout        string             `json:"timeout"`
+	HandlerTimeout string             `json:"handlerTimeout,omitempty"`
+	TLS            bool               `json:"tls"`
+	TLSCert        string             `json:"tlsCert,omitempty"`
+	TLSKey         string             `json:"tlsKey,omitempty"`
+	TLSKeylog      string             `json:"tlsKeylog,omitempty"`
+	LogLevel       string             `json:"logLevel"`
+	Listeners      []manifestListener `json:"listeners"`
 }
 
 type manifestListener struct {
@@ -239,13 +240,14 @@ type manifestListener struct {
 
 func buildManifest(cmd *cobra.Command, specs []spec, keylogPath string) runManifest {
 	m := runManifest{
-		Version:  Version,
-		Revision: Revision,
-		Date:     Date,
-		Listen:   runOpts.listen,
-		Timeout:  effectiveTimeout(cmd).String(),
-		TLS:      runOpts.tls,
-		LogLevel: runOpts.logLevel,
+		Version:        Version,
+		Revision:       Revision,
+		Date:           Date,
+		Listen:         runOpts.listen,
+		Timeout:        effectiveTimeout(cmd).String(),
+		HandlerTimeout: effectiveHandlerTimeout(cmd).String(),
+		TLS:            runOpts.tls,
+		LogLevel:       runOpts.logLevel,
 	}
 	if runOpts.tlsCert != "" {
 		m.TLSCert = filepath.Base(runOpts.tlsCert)
@@ -267,4 +269,11 @@ func effectiveTimeout(cmd *cobra.Command) time.Duration {
 		return runOpts.timeout
 	}
 	return defaultIdleTimeout
+}
+
+func effectiveHandlerTimeout(cmd *cobra.Command) time.Duration {
+	if cmd.Flags().Changed("handler-timeout") {
+		return runOpts.handlerTimeout
+	}
+	return 0
 }
