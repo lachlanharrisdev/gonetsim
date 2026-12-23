@@ -1,4 +1,4 @@
-package script
+package api
 
 import (
 	"bufio"
@@ -15,31 +15,30 @@ import (
 	lua "github.com/yuin/gopher-lua"
 )
 
+// caps every conn read (read, read_line, read_until) at 1 MiB
+const maxReadLen = 1 << 20
+
 type tlsState interface {
 	ConnectionState() tls.ConnectionState
 	HandshakeContext(ctx context.Context) error
 }
 
-// luaConn adapts a net.Conn for the conn:* API: buffered reads with caps, and
-// TLS introspection forwarded through any wrappers (idle deadline, capture).
-// logger surfaces TLS handshake failures so the operator can see why conn:sni
-// or conn:tls is returning nil.
-type luaConn struct {
+type LuaConn struct {
 	net.Conn
 	br     *bufio.Reader
 	logger *slog.Logger
 }
 
-func newLuaConn(conn net.Conn, logger *slog.Logger) *luaConn {
-	return &luaConn{Conn: conn, br: bufio.NewReader(conn), logger: logger}
+func NewLuaConn(conn net.Conn, logger *slog.Logger) *LuaConn {
+	return &LuaConn{Conn: conn, br: bufio.NewReader(conn), logger: logger}
 }
 
-func (lc *luaConn) tls() tlsState {
+func (lc *LuaConn) tls() tlsState {
 	tc, _ := lc.Conn.(tlsState)
 	return tc
 }
 
-func (lc *luaConn) handshake(ctx context.Context) (tls.ConnectionState, bool) {
+func (lc *LuaConn) handshake(ctx context.Context) (tls.ConnectionState, bool) {
 	tc := lc.tls()
 	if tc == nil {
 		return tls.ConnectionState{}, false
@@ -56,7 +55,7 @@ func (lc *luaConn) handshake(ctx context.Context) (tls.ConnectionState, bool) {
 	return st, true
 }
 
-func (lc *luaConn) read(n int) (lua.LValue, error) {
+func (lc *LuaConn) read(n int) (lua.LValue, error) {
 	buf := make([]byte, n)
 	nr, err := lc.br.Read(buf)
 	if nr > 0 {
@@ -68,7 +67,7 @@ func (lc *luaConn) read(n int) (lua.LValue, error) {
 	return nil, err
 }
 
-func (lc *luaConn) readLine() (lua.LValue, error) {
+func (lc *LuaConn) readLine() (lua.LValue, error) {
 	var sb strings.Builder
 	for {
 		chunk, err := lc.br.ReadSlice('\n')
@@ -89,7 +88,7 @@ func (lc *luaConn) readLine() (lua.LValue, error) {
 	}
 }
 
-func (lc *luaConn) readUntil(delim []byte) (lua.LValue, error) {
+func (lc *LuaConn) readUntil(delim []byte) (lua.LValue, error) {
 	var buf []byte
 	tmp := make([]byte, 4096)
 	for {

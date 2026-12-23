@@ -5,8 +5,6 @@ import (
 	"net"
 )
 
-// EchoHandler is the trivial smoke-test builtin: everything it reads is echoed
-// back (TCP) or returned as the reply (UDP).
 type EchoHandler struct{}
 
 func (EchoHandler) ServeTCP(_ context.Context, conn net.Conn, _ Env) error {

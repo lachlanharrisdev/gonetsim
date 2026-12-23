@@ -1,4 +1,4 @@
-package script
+package api
 
 import (
 	"context"
@@ -8,9 +8,8 @@ import (
 	lua "github.com/yuin/gopher-lua"
 )
 
-// installLog registers the log table (log:info/warn/error) and reroutes print
-// to the listener's logger.
-func installLog(L *lua.LState, logger *slog.Logger) {
+func installLog(L *lua.LState, env Env) {
+	logger := env.Logger
 	log := L.NewTable()
 	for _, e := range []struct {
 		name  string

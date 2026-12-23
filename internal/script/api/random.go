@@ -1,4 +1,4 @@
-package script
+package api
 
 import (
 	"crypto/rand"
@@ -9,13 +9,9 @@ import (
 	lua "github.com/yuin/gopher-lua"
 )
 
-// maxRandomBytes caps random:bytes at the same 1 MiB limit that caps every
-// conn read, so a script cannot allocate an unbounded string through the
-// randomness API.
-const maxRandomBytes = 1 << 20
+const maxRandomBytes = maxReadLen
 
-// installRandom registers the random table (random:int/bytes/uuid).
-func installRandom(L *lua.LState) {
+func installRandom(L *lua.LState, _ Env) {
 	t := L.NewTable()
 
 	L.SetField(t, "int", L.NewFunction(func(L *lua.LState) int {
@@ -71,7 +67,6 @@ func installRandom(L *lua.LState) {
 	L.SetGlobal("random", t)
 }
 
-// randInt returns a uniform integer in [lo, hi] drawn from crypto/rand.
 func randInt(lo, hi int64) (int64, error) {
 	// lua.LNumber only has the integers in [-2^53, 2^53], while Go's int64
 	// is in [-2^63, 2^63-1].

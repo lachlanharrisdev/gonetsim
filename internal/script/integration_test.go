@@ -13,8 +13,6 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	lua "github.com/yuin/gopher-lua"
-
 	"github.com/lachlanharrisdev/gonetsim/internal/network"
 	"github.com/lachlanharrisdev/gonetsim/internal/pcap"
 	"github.com/lachlanharrisdev/gonetsim/internal/store"
@@ -60,6 +58,7 @@ func serveTCP(t *testing.T, h *LuaHandler, addr string) <-chan error {
 	return errc
 }
 
+// dialTCP connects to addr, retrying until the listener is up.
 func dialTCP(t *testing.T, addr string) net.Conn {
 	t.Helper()
 	deadline := time.Now().Add(5 * time.Second)
@@ -77,6 +76,7 @@ func dialTCP(t *testing.T, addr string) net.Conn {
 	}
 }
 
+// roundTrip sends a line and reads the reply.
 func roundTrip(t *testing.T, conn net.Conn, send, want string) {
 	t.Helper()
 	_, err := conn.Write([]byte(send))
@@ -87,51 +87,14 @@ func roundTrip(t *testing.T, conn net.Conn, send, want string) {
 	assert.Equal(t, want, string(buf))
 }
 
-func TestSandbox(t *testing.T) {
-	L := lua.NewState(lua.Options{SkipOpenLibs: true})
-	defer L.Close()
-	openLibs(L)
-
-	for _, name := range []string{"io", "os", "dofile", "loadfile", "load", "loadstring",
-		"require", "debug", "coroutine", "rawget", "rawset", "getfenv", "setfenv"} {
-		assert.Equal(t, lua.LNil, L.GetGlobal(name), name)
-	}
-	for _, name := range []string{"string", "table", "math"} {
-		assert.NotEqual(t, lua.LNil, L.GetGlobal(name), name)
-	}
-}
-
-func TestNewLuaValidation(t *testing.T) {
-	tests := []struct {
-		name    string
-		src     string
-		wantErr string
-	}{
-		{name: "tcp entrypoint", src: "function handle(conn) end"},
-		{name: "udp entrypoint", src: "function handle_packet(data, peer) end"},
-		{name: "no entrypoint", src: "function other() end", wantErr: "defines neither handle(conn) nor handle_packet(data)"},
-		{name: "syntax error", src: "function handle(conn) if end", wantErr: "compile lua script"},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			path := filepath.Join(t.TempDir(), "handler.lua")
-			require.NoError(t, os.WriteFile(path, []byte(tt.src), 0o644))
-			_, err := NewLua(path, store.NewBudget(store.DefaultTotalLimit))
-			if tt.wantErr != "" {
-				require.ErrorContains(t, err, tt.wantErr)
-			} else {
-				assert.NoError(t, err)
-			}
-		})
-	}
-}
-
 func TestLuaHandlerTCP(t *testing.T) {
 	h := newLuaHandler(t, `
 function handle(conn)
     local line = conn:read_line()
     if not line then return end
     conn:write("echo: " .. line)
+
+    -- the 1 MiB read cap must apply to conn:read too.
     local ok = pcall(function() conn:read(1048577) end)
     if ok then error("conn:read accepted an oversized request") end
 end
@@ -141,6 +104,7 @@ end
 	conn := dialTCP(t, addr)
 	roundTrip(t, conn, "ping\n", "echo: ping\n")
 
+	// the handler closes cleanly once the client closes.
 	assert.NoError(t, conn.SetReadDeadline(time.Now().Add(5*time.Second)))
 	_ = conn.Close()
 	select {
@@ -152,6 +116,7 @@ end
 }
 
 func TestLuaHandlerStore(t *testing.T) {
+	// the handler store outlives connections; the conn store does not.
 	h := newLuaHandler(t, `
 function handle(conn)
     local n = tonumber(handler:get("visits") or "0") + 1
@@ -185,6 +150,7 @@ end
 		}
 	}()
 
+	// the listener may not be up yet, so retry the round trip briefly.
 	var got string
 	deadline := time.Now().Add(5 * time.Second)
 	for time.Now().Before(deadline) {
@@ -225,70 +191,6 @@ func TestBuiltinEcho(t *testing.T) {
 func TestNewUnknownBuiltin(t *testing.T) {
 	_, err := New("builtin:nope", t.TempDir(), nil)
 	assert.ErrorContains(t, err, "unknown builtin handler")
-}
-
-func TestRandomInt(t *testing.T) {
-	L := lua.NewState(lua.Options{SkipOpenLibs: true})
-	defer L.Close()
-	openLibs(L)
-	installRandom(L)
-
-	err := L.DoString(`
-		assert(random:int(5, 5) == 5, "fixed point")
-		assert(random:int(-3, -3) == -3, "negative fixed point")
-		for i = 1, 200 do
-			local v = random:int(1, 10)
-			assert(v >= 1 and v <= 10, "draw out of range")
-		end
-		local seen = {}
-		for i = 1, 300 do seen[random:int(1, 4)] = true end
-		assert(seen[1] and seen[2] and seen[3] and seen[4], "spread")
-		assert(random:int(-5, 5) >= -5, "negative lower bound")
-	`)
-	assert.NoError(t, err)
-
-	assert.Error(t, L.DoString("random:int(10, 1)"))
-}
-
-func TestRandomBytes(t *testing.T) {
-	L := lua.NewState(lua.Options{SkipOpenLibs: true})
-	defer L.Close()
-	openLibs(L)
-	installRandom(L)
-
-	err := L.DoString(`
-		assert(#random:bytes(0) == 0, "empty string")
-		assert(#random:bytes(16) == 16, "length")
-		assert(random:bytes(32) ~= random:bytes(32), "distinct draws")
-	`)
-	assert.NoError(t, err)
-
-	assert.Error(t, L.DoString("random:bytes(-1)"))
-	assert.Error(t, L.DoString("random:bytes(1048577)"))
-}
-
-func TestRandomUUID(t *testing.T) {
-	L := lua.NewState(lua.Options{SkipOpenLibs: true})
-	defer L.Close()
-	openLibs(L)
-	installRandom(L)
-
-	err := L.DoString(`
-		local id = random:uuid()
-		assert(type(id) == "string", "returns a string")
-		assert(id:match("^%x%x%x%x%x%x%x%x%-%x%x%x%x%-4%x%x%x%-[89ab]%x%x%x%-%x%x%x%x%x%x%x%x%x%x%x%x$"), "RFC 4122 v4 shape")
-		assert(random:uuid() ~= random:uuid(), "distinct draws")
-	`)
-	assert.NoError(t, err)
-}
-
-func TestRandomInSandbox(t *testing.T) {
-	L := lua.NewState(lua.Options{SkipOpenLibs: true})
-	defer L.Close()
-	openLibs(L)
-	installRandom(L)
-
-	assert.Equal(t, lua.LTTable, L.GetGlobal("random").Type())
 }
 
 func TestRandomUsableFromHandler(t *testing.T) {

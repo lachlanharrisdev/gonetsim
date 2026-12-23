@@ -1,4 +1,4 @@
-package script
+package api
 
 import (
 	lua "github.com/yuin/gopher-lua"
@@ -6,12 +6,14 @@ import (
 	"github.com/lachlanharrisdev/gonetsim/internal/store"
 )
 
-// installState registers a scoped key/value store as a global table exposing
-// get/set/has/delete. Scope depends on the name: conn, handler, or global.
-func installState(L *lua.LState, name string, s *store.Store) {
-	t := L.NewTable()
-	installStateMethods(L, t, s)
-	L.SetGlobal(name, t)
+func installState(L *lua.LState, env Env) {
+	global := L.NewTable()
+	installStateMethods(L, global, env.Global)
+	L.SetGlobal("global", global)
+
+	handler := L.NewTable()
+	installStateMethods(L, handler, env.HandlerState)
+	L.SetGlobal("handler", handler)
 }
 
 func installStateMethods(L *lua.LState, t *lua.LTable, s *store.Store) {

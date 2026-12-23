@@ -1,4 +1,4 @@
-package script
+package api
 
 import (
 	"context"
@@ -8,13 +8,12 @@ import (
 	"time"
 
 	lua "github.com/yuin/gopher-lua"
-
-	"github.com/lachlanharrisdev/gonetsim/internal/store"
 )
 
-// installConn registers the conn object for TCP handlers. installStateMethods
-// is mixed in so a connection carries its own scoped key/value state.
-func installConn(L *lua.LState, lc *luaConn, ctx context.Context, env Env, connState *store.Store) *lua.LTable {
+const maxSleep = time.Hour
+
+func InstallConn(L *lua.LState, ctx context.Context, env Env) *lua.LTable {
+	lc, connState := env.Conn, env.ConnStore
 	conn := L.NewTable()
 
 	L.SetField(conn, "read", L.NewFunction(func(L *lua.LState) int {
@@ -70,7 +69,7 @@ func installConn(L *lua.LState, lc *luaConn, ctx context.Context, env Env, connS
 			L.RaiseError("interrupted")
 			return 0
 		}
-		// a sleep is script activity, not client inactivity
+		// a sleep is not client inactivity
 		if env.IdleTimeout > 0 {
 			_ = lc.SetDeadline(time.Now().Add(env.IdleTimeout))
 		}
